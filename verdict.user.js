@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.62
+// @version      1.11.63
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.62', // подставляет build.sh из @version
+    version: '1.11.63', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -17406,6 +17406,45 @@ function boot() {
     });
 }
 
+// 502 → «я 200»: страница ошибки шлюза и всплывающие ошибки (тексты постов и таблицы не трогаем)
+function ya200() {
+    const has = t => /\b502\b/.test(t || '');
+    const errWord = t => /bad gateway|gateway|ошибк|error|недоступ|не удалось|oops/i.test(t || '');
+    const swap = root => {
+        const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let n; (n = w.nextNode()); ) {
+            if (!has(n.nodeValue)) continue;
+            const el = n.parentElement;
+            if (el && el.closest('.bbWrapper, .fr-element, textarea, td, input, script, style')) continue;
+            n.nodeValue = n.nodeValue.replace(/\b502\b/g, 'я 200');
+        }
+    };
+    const title = () => has(document.title) && (document.title = document.title.replace(/\b502\b/g, 'я 200'));
+    const page = () => {
+        const b = document.body;
+        if (!b) return;
+        const t = b.textContent || '';
+        // сама страница ошибки — маленькая и без форума
+        if (t.length < 6000 && has(t) && (errWord(t) || has(document.title))) {
+            swap(b);
+            title();
+        }
+        // всплывающие окна/уведомления форума и сайта логов
+        new MutationObserver(ms => {
+            ms.forEach(m =>
+                m.addedNodes.forEach(x => {
+                    if (x.nodeType !== 1) return;
+                    const tx = x.textContent || '';
+                    if (tx.length < 4000 && has(tx) && errWord(tx)) swap(x);
+                })
+            );
+            title();
+        }).observe(b, { childList: true });
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', page, { once: true });
+    else page();
+}
+safe(ya200);
 if (IS_LOGS) bootLogs();
 else boot();
 
