@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.64
+// @version      1.11.65
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.64', // подставляет build.sh из @version
+    version: '1.11.65', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -15982,7 +15982,9 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; text-shadow: 0 0 22px color-mix
 #log-filter .vdl-dates { justify-content: center; }
 /* вся ширина экрана под таблицу (сайт ограничивает 1600px) */
 #logs { max-width: none !important; }
-#logs > section:first-child, #logs-section { min-width: 0; }
+/* панель фильтров — постоянной ширины, иначе её растягивают строки быстрых кнопок */
+#log-filter-section { flex: 0 0 var(--vdl-fw, 390px) !important; width: var(--vdl-fw, 390px) !important; max-width: var(--vdl-fw, 390px) !important; min-width: 0 !important; }
+#log-filter-section .vdl-fx, #log-filter-section .vdl-dates { min-width: 0; max-width: 100%; }
 .form-label, label { color: rgba(232,234,238,.72) !important; font-size: 12.5px !important; font-weight: 600 !important; margin: 8px 0 4px !important; }
 #log-filter .input-group-text { min-width: 56px; justify-content: center; }
 #log-filter textarea { min-height: 38px !important; }
@@ -16128,6 +16130,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.65',
+        ['Сайт логов: панель фильтров снова обычной ширины — не наезжает на таблицу; ширину можно менять, потянув за её левый край (двойной клик — как было)']
+    ],
     [
         '1.11.64',
         ['Сайт логов: таблица на всю ширину экрана, быстрые даты под заголовком «Фильтры», подписи полей спокойнее, «Применить» и «Сбросить все» одной ширины, тёмный текст на жёлтой кнопке; без белых вертикальных линий, заголовки столбцов в одну строку']
