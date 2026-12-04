@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.65
+// @version      1.11.66
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.65', // подставляет build.sh из @version
+    version: '1.11.66', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -16008,8 +16008,9 @@ option:checked, option:hover, option:focus { background: var(--vd-acc) !importan
 /* Bootstrap 5.3 заливает ячейки через inset box-shadow поверх фона — иначе строки остаются светлыми */
 #log-table td, #log-table th, .table td, .table th { box-shadow: none !important; --bs-table-bg-type: transparent; --bs-table-bg-state: transparent; }
 #log-table td, #log-table th { border-left-color: transparent !important; border-right-color: rgba(255,255,255,.07) !important; }
-#log-table thead th { white-space: nowrap; font-size: 12.5px !important; padding: 8px 6px !important; }
-#log-table thead th, .table thead th { background: color-mix(in srgb, var(--vd-head) 80%, transparent) !important; color: color-mix(in srgb, var(--vd-acc2) 60%, #fff) !important; border-bottom: 1px solid color-mix(in srgb, var(--vd-acc) 45%, transparent) !important; }
+#log-table thead th { white-space: nowrap; font-size: 13px !important; font-weight: 700 !important; letter-spacing: .02em; padding: 12px 8px !important; }
+#log-table thead th i, #log-table thead th svg, #log-table thead th [class*="bi-"] { color: var(--vd-acc) !important; opacity: .75; margin-left: 4px; }
+#log-table thead th, .table thead th { background: linear-gradient(rgba(8,9,13,.62), rgba(8,9,13,.62)), var(--vd-glass) !important; color: #eef0f4 !important; border-bottom: 1px solid color-mix(in srgb, var(--vd-acc) 45%, transparent) !important; }
 #log-table tr.first-row td { background: linear-gradient(rgba(8,9,13,.42), rgba(8,9,13,.42)), var(--vd-glass) !important; border-top: 1px solid var(--vd-line) !important; border-bottom: 0 !important; }
 #log-table tr.second-row td { background: rgba(0,0,0,.32) !important; border-bottom: 1px solid var(--vd-line) !important; color: #cfd2d8 !important; }
 #log-table tr.first-row:hover td { background: color-mix(in srgb, var(--vd-acc) 16%, var(--vd-glass)) !important; }
@@ -16130,6 +16131,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.66',
+        ['Сайт логов: шапка таблицы в цвет строк — светлый текст, значки сортировки в акценте, выше и крупнее']
+    ],
     [
         '1.11.65',
         ['Сайт логов: панель фильтров снова обычной ширины — не наезжает на таблицу; ширину можно менять, потянув за её левый край (двойной клик — как было)']
