@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.60
+// @version      1.11.61
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.60', // подставляет build.sh из @version
+    version: '1.11.61', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -16110,6 +16110,10 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.11.61',
+        ['Сайт логов: живой фон (видео, YouTube, серпантин) теперь и там, как на форуме']
+    ],
+    [
         '1.11.60',
         ['Телефон: кнопка «›» больше не лежит поверх «Отказано» — ряд вердиктов листается пальцем, у края мягкое затухание']
     ],
@@ -16845,14 +16849,14 @@ const Theme = {
                     s.theme.rotate === 'off' &&
                     w.kind === 'photo' &&
                     Store.get('photos', []).find(p => p.id === w.id && p.scene);
-                // на сайте логов — без анимации: под большой таблицей она тормозит прокрутку
+                // живой фон — и на сайте логов (анимация фона всегда включена)
                 const vid = s.theme.rotate === 'off' && w.kind === 'video' && w.id;
                 const yt = s.theme.rotate === 'off' && w.kind === 'yt' && w.id;
-                if (scene && !Fx.reduced() && !IS_LOGS) this.setScene(scene);
-                else if (vid && !Fx.reduced() && !IS_LOGS) this.setVideo(vid);
-                else if (yt && !Fx.reduced() && !IS_LOGS && !Perf.light()) this.setYouTube(yt, w.start, w.end);
-                else if (G && G.road && !Fx.reduced() && !IS_LOGS) this.setRoad(w.seed);
-                else if (G && G.live && !Fx.reduced() && !IS_LOGS) this.setLive(w.seed);
+                if (scene && !Fx.reduced()) this.setScene(scene);
+                else if (vid && !Fx.reduced()) this.setVideo(vid);
+                else if (yt && !Fx.reduced() && !Perf.light()) this.setYouTube(yt, w.start, w.end);
+                else if (G && G.road && !Fx.reduced()) this.setRoad(w.seed);
+                else if (G && G.live && !Fx.reduced()) this.setLive(w.seed);
                 // фон рисуется после первой отрисовки страницы: генерация (~200 мс при первом заходе) не задерживает форум
                 else
                     requestAnimationFrame(() =>
