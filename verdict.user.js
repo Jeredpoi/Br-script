@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.63
+// @version      1.11.64
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.63', // подставляет build.sh из @version
+    version: '1.11.64', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -15978,16 +15978,24 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; text-shadow: 0 0 22px color-mix
   background: rgba(255,255,255,.06) !important; border: 1px solid var(--vd-line) !important; color: #d6d8de !important; }
 #log-filter .close-btn:hover { background: color-mix(in srgb, var(--vd-acc) 30%, transparent) !important; color: #fff !important; }
 #log-filter .close-btn i { line-height: 1; }
-#log-filter .vdl-dates { padding-right: 40px; }
-.form-label, label { color: color-mix(in srgb, var(--vd-acc2) 55%, #fff) !important; }
+#log-filter-heading { margin-bottom: 12px !important; }
+#log-filter .vdl-dates { justify-content: center; }
+/* вся ширина экрана под таблицу (сайт ограничивает 1600px) */
+#logs { max-width: none !important; }
+#logs > section:first-child, #logs-section { min-width: 0; }
+.form-label, label { color: rgba(232,234,238,.72) !important; font-size: 12.5px !important; font-weight: 600 !important; margin: 8px 0 4px !important; }
+#log-filter .input-group-text { min-width: 56px; justify-content: center; }
+#log-filter textarea { min-height: 38px !important; }
+#log-filter .main-btns { display: flex !important; gap: 10px !important; }
+#log-filter .main-btns .btn { flex: 1; height: 38px; border-radius: 10px !important; }
 .form-control, .form-select, .input-group-text, .dp__input, .autoComplete_wrapper > input, textarea, select {
   background-color: rgba(0,0,0,.35) !important; color: #e8eaee !important; border: 1px solid var(--vd-line) !important; border-radius: 10px !important; }
 /* раскрытый список нативного <select> (категория и пр.): тёмный фон вместо белого, выбранный пункт — акцент */
 select option, select optgroup, option, optgroup { background-color: #14161c !important; color: #e8eaee !important; }
-option:checked, option:hover, option:focus { background: var(--vd-acc) !important; color: #fff !important; }
+option:checked, option:hover, option:focus { background: var(--vd-acc) !important; color: #14110a !important; }
 .form-control::placeholder, .dp__input::placeholder { color: rgba(228,230,235,.4) !important; }
 .form-control:focus, .form-select:focus, .dp__input:focus { border-color: var(--vd-acc) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--vd-acc) 25%, transparent) !important; }
-.btn-primary, .btn-success { background: var(--vd-acc) !important; border-color: var(--vd-acc) !important; color: #fff !important; }
+.btn-primary, .btn-success { background: var(--vd-acc) !important; border-color: var(--vd-acc) !important; color: #14110a !important; font-weight: 700 !important; }
 .btn-outline-light, .btn-secondary { border-color: var(--vd-line) !important; background: rgba(255,255,255,.06) !important; color: #e4e6eb !important; }
 .dropdown-item { color: #e4e6eb !important; }
 .dropdown-item:hover, .dropdown-item.active { background: color-mix(in srgb, var(--vd-acc) 30%, transparent) !important; }
@@ -15997,14 +16005,16 @@ option:checked, option:hover, option:focus { background: var(--vd-acc) !importan
 #log-table tbody td, .table tbody td { background-color: rgba(0,0,0,.3); }
 /* Bootstrap 5.3 заливает ячейки через inset box-shadow поверх фона — иначе строки остаются светлыми */
 #log-table td, #log-table th, .table td, .table th { box-shadow: none !important; --bs-table-bg-type: transparent; --bs-table-bg-state: transparent; }
+#log-table td, #log-table th { border-left-color: transparent !important; border-right-color: rgba(255,255,255,.07) !important; }
+#log-table thead th { white-space: nowrap; font-size: 12.5px !important; padding: 8px 6px !important; }
 #log-table thead th, .table thead th { background: color-mix(in srgb, var(--vd-head) 80%, transparent) !important; color: color-mix(in srgb, var(--vd-acc2) 60%, #fff) !important; border-bottom: 1px solid color-mix(in srgb, var(--vd-acc) 45%, transparent) !important; }
 #log-table tr.first-row td { background: linear-gradient(rgba(8,9,13,.42), rgba(8,9,13,.42)), var(--vd-glass) !important; border-top: 1px solid var(--vd-line) !important; border-bottom: 0 !important; }
 #log-table tr.second-row td { background: rgba(0,0,0,.32) !important; border-bottom: 1px solid var(--vd-line) !important; color: #cfd2d8 !important; }
 #log-table tr.first-row:hover td { background: color-mix(in srgb, var(--vd-acc) 16%, var(--vd-glass)) !important; }
-.td-category a { color: var(--vd-acc2) !important; }
+.td-category a { color: color-mix(in srgb, var(--vd-acc2) 70%, #fff) !important; font-style: normal !important; }
 .td-player-name a { color: color-mix(in srgb, var(--vd-acc) 70%, #fff) !important; }
 .pagination .page-link { background: var(--vd-glass) !important; border-color: var(--vd-line) !important; color: #e4e6eb !important; }
-.pagination .active .page-link { background: var(--vd-acc) !important; border-color: var(--vd-acc) !important; }
+.pagination .active .page-link { background: var(--vd-acc) !important; border-color: var(--vd-acc) !important; color: #14110a !important; }
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--vd-acc) 50%, transparent); border-radius: 9px; border: 2px solid transparent; background-clip: content-box; }
 `;
