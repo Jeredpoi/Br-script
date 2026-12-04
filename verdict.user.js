@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.61
+// @version      1.11.62
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.61', // подставляет build.sh из @version
+    version: '1.11.62', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -15969,7 +15969,16 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; text-shadow: 0 0 22px color-mix
 .modal-header, .modal-footer { border-color: var(--vd-line) !important; }
 /* без размытия всплывающие меню и окна — почти сплошные, иначе сквозь них видно таблицу */
 .dropdown-menu, .modal-content, .offcanvas { background: color-mix(in srgb, var(--vd-block) 92%, #0b0c10) !important; }
-#log-filter-section, #log-filter { background: color-mix(in srgb, var(--vd-block) 70%, rgba(11,12,16,.6)) !important; }
+/* панель фильтров — отдельная карточка с отступом от краёв и тенью; размер и сворачивание — как у сайта (отступ — прозрачной рамкой) */
+#log-filter-section { box-sizing: border-box !important; border: 12px solid transparent !important; background: color-mix(in srgb, var(--vd-block) 94%, #07080b) padding-box !important; background-clip: padding-box !important;
+  border-radius: 30px !important; filter: drop-shadow(0 18px 34px rgba(0,0,0,.75));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vd-acc) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.06) !important; }
+#log-filter { background: transparent !important; border: 0 !important; border-radius: 0 !important; position: relative; }
+#log-filter .close-btn { top: 10px !important; right: 10px !important; width: 32px !important; height: 32px !important; padding: 0 !important; display: grid; place-items: center; border-radius: 9px !important;
+  background: rgba(255,255,255,.06) !important; border: 1px solid var(--vd-line) !important; color: #d6d8de !important; }
+#log-filter .close-btn:hover { background: color-mix(in srgb, var(--vd-acc) 30%, transparent) !important; color: #fff !important; }
+#log-filter .close-btn i { line-height: 1; }
+#log-filter .vdl-dates { padding-right: 40px; }
 .form-label, label { color: color-mix(in srgb, var(--vd-acc2) 55%, #fff) !important; }
 .form-control, .form-select, .input-group-text, .dp__input, .autoComplete_wrapper > input, textarea, select {
   background-color: rgba(0,0,0,.35) !important; color: #e8eaee !important; border: 1px solid var(--vd-line) !important; border-radius: 10px !important; }
@@ -16109,6 +16118,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.62',
+        ['Сайт логов: панель фильтров — отдельная карточка с отступом от краёв и тенью, кнопка сворачивания не наезжает на даты']
+    ],
     [
         '1.11.61',
         ['Сайт логов: живой фон (видео, YouTube, серпантин) теперь и там, как на форуме']
