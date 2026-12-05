@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.73
+// @version      1.11.74
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.73', // подставляет build.sh из @version
+    version: '1.11.74', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -11026,7 +11026,7 @@ const MoveDlg = {
 .vd-mv-q:focus { border-color: color-mix(in srgb, var(--a) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 18%, transparent); }
 .vd-mv-srv { flex: none; font-size: 12px; color: #aeb3bd; white-space: nowrap; }
 .vd-mv-list { max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
-  border-radius: 12px; border: 1px solid rgba(255,255,255,.09); background: rgba(8,9,13,.5); padding: 4px;
+  border-radius: 12px; border: 1px solid color-mix(in srgb, var(--a) 14%, rgba(255,255,255,.06)); background: color-mix(in srgb, var(--vd-block, #0b0d12) 45%, rgba(5,6,9,.55)); padding: 4px;
   scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--a) 55%, transparent) transparent; }
 .vd-mv-list::-webkit-scrollbar { width: 8px; }
 .vd-mv-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--a) 50%, transparent); border-radius: 8px; }
@@ -11177,7 +11177,8 @@ const MoveDlg = {
 .inlineModBar { background: none !important; border: 0 !important; box-shadow: none !important; pointer-events: none; left: 0 !important; right: 0 !important; bottom: 14px !important; padding: 0 !important; }
 .inlineModBar-inner { pointer-events: auto; display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
   width: max-content !important; max-width: calc(100vw - 24px); margin: 0 auto !important; padding: 8px 10px 8px 16px !important;
-  border-radius: 16px; background: color-mix(in srgb, var(--vd-block, #15171d) 94%, #05060a) !important;
+  border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--vd-acc, #ffd400) 14%, transparent), color-mix(in srgb, var(--vd-acc2, var(--vd-acc, #ffd400)) 8%, transparent) 60%, transparent), color-mix(in srgb, var(--vd-block, #15171d) 80%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
   border: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 35%, transparent) !important;
   box-shadow: 0 18px 40px -12px rgba(0,0,0,.9), 0 0 0 1px rgba(0,0,0,.4), 0 0 30px -12px var(--vd-acc, #ffd400) !important; animation: vdImodIn .22s ease-out; }
 @keyframes vdImodIn { from { transform: translateY(16px); opacity: 0; } }
@@ -11190,9 +11191,9 @@ const MoveDlg = {
 .inlineModBar-close:hover, .inlineModBar .js-inlineModClose:hover { color: #fff !important; background: rgba(229,72,77,.35); }
 @media (max-width: 650px) { .inlineModBar { bottom: 70px !important; } .inlineModBar-inner { width: auto !important; margin: 0 10px !important; padding: 8px 10px !important; row-gap: 8px; } .inlineModBar select { min-width: 0; flex: 1 1 150px; } }
 /* окно «Переместить темы» */
-.overlay.vd-mvo { max-width: 620px !important; border-radius: 16px !important; overflow: clip; background: color-mix(in srgb, var(--vd-block, #15171d) 96%, #05060a) !important;
+.overlay.vd-mvo { max-width: 620px !important; border-radius: 16px !important; overflow: clip; background: radial-gradient(120% 220px at 0 0, color-mix(in srgb, var(--vd-acc, #ffd400) 12%, transparent), transparent), color-mix(in srgb, var(--vd-block, #15171d) 84%, transparent) !important; backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
   border: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 30%, transparent) !important; box-shadow: 0 40px 80px -24px rgba(0,0,0,.95) !important; }
-.vd-mvo .overlay-title { background: linear-gradient(90deg, color-mix(in srgb, var(--vd-acc, #ffd400) 22%, transparent), transparent 70%) !important; border-bottom: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 25%, transparent) !important; font-size: 16px !important; font-weight: 700 !important; padding: 14px 18px !important; }
+.vd-mvo .overlay-title { background: linear-gradient(90deg, color-mix(in srgb, var(--vd-acc, #ffd400) 26%, transparent), color-mix(in srgb, var(--vd-acc2, var(--vd-acc, #ffd400)) 12%, transparent) 55%, transparent) !important; color: #fff !important; border-bottom: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 25%, transparent) !important; font-size: 16px !important; font-weight: 700 !important; padding: 14px 18px !important; }
 .vd-mvo .overlay-content { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
 .vd-mvf .block-container { background: transparent !important; border: 0 !important; box-shadow: none !important; }
 .vd-mvf .block-body { padding: 14px 18px 4px !important; }
@@ -11207,7 +11208,7 @@ const MoveDlg = {
 .vd-mvf .inputChoices { margin: 0 !important; padding: 0 !important; list-style: none !important; }
 .vd-mvf .inputChoices-choice { padding: 3px 0 !important; }
 .vd-mvf .formSubmitRow { position: sticky; bottom: 0; z-index: 2; margin: 0 !important; padding: 12px 18px !important; width: auto !important;
-  background: color-mix(in srgb, var(--vd-block, #15171d) 97%, #05060a) !important; border-top: 1px solid rgba(255,255,255,.08) !important; }
+  background: color-mix(in srgb, var(--vd-block, #15171d) 70%, transparent) !important; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 18%, transparent) !important; }
 .vd-mvf .formSubmitRow-bar { display: none !important; }
 .vd-mvf .formSubmitRow-controls { padding: 0 !important; margin: 0 !important; display: flex; justify-content: flex-end; }
 .vd-mvf .formSubmitRow .button--primary { min-width: 160px; justify-content: center; }
@@ -16633,6 +16634,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.74',
+        [
+            'Окно «Переместить темы» и плашка модерации подстраиваются под тему: стекло над фоном, переливы акцента и второго цвета'
+        ]
+    ],
     [
         '1.11.73',
         [
