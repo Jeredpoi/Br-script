@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.76
+// @version      1.11.77
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.76', // подставляет build.sh из @version
+    version: '1.11.77', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -3248,9 +3248,9 @@ const ProofCheck = {
             return { state: 'dead', why: 'скриншот удалён с хостинга' };
         if (r.status === 404 || r.status === 410) return { state: 'dead', why: 'скриншот удалён (' + r.status + ')' };
         // HEAD запрещён у части хостингов — это не значит, что картинки нет
-        if (r.status === 405 || r.status === 403) return { state: 'ok', why: '' };
+        if (r.status === 405 || r.status === 403) return { state: 'ok', why: '', img };
         if (r.status >= 400) return { state: 'dead', why: 'хостинг вернул ошибку ' + r.status };
-        return { state: 'ok', why: '' };
+        return { state: 'ok', why: '', img };
     },
 
     // все ссылки темы; onProgress(results) вызывается по мере ответов
@@ -3320,12 +3320,15 @@ const ProofPanel = {
             wait: ['clock', '#8b8f9a', 'проверяю…']
         };
         const kinds = { photo: 'Фото', video: 'Видео', file: 'Файл', link: 'Ссылка' };
+        // открывшиеся фото — большим просмотром справа (на узком экране — снизу)
+        const pics = res.filter(r => r.state === 'ok' && r.img);
         const rows = res.length
             ? res
                   .map(r => {
                       const [ic, c, lbl] = mark[r.state] || mark.unknown;
                       const extra = [r.dur ? 'длина ' + ProofCheck.dur(r.dur) : '', r.why].filter(Boolean).join(' · ');
-                      return `<div class="row"><span class="vic sm" style="--c:${c}">${icon(ic, 11)}</span>
+                      const pi = pics.indexOf(r);
+                      return `<div class="row${pi >= 0 ? ' vd-pf-pick' : ''}"${pi >= 0 ? ` data-pic="${pi}" style="cursor:pointer"` : ''}><span class="vic sm" style="--c:${c}">${icon(ic, 11)}</span>
                     <div class="lbl"><b>${kinds[r.kind] || 'Ссылка'}</b> · <a href="${U.esc(r.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--tx-2)">${U.esc(ProofCheck.short(r.url))}</a>
                     <small>${U.esc(lbl)}${r.title ? ' · «' + U.esc(r.title.slice(0, 80)) + '»' : ''}${extra ? ' · ' + U.esc(extra) : ''}</small></div></div>`;
                   })
@@ -3334,21 +3337,51 @@ const ProofPanel = {
         const ok = res.filter(r => r.state === 'ok').length,
             bad = res.filter(r => r.state === 'dead' || r.state === 'private').length;
         const scrim = Layer.add(
-            U.h(`<div class="scrim"><div class="modal sm">
+            U.h(`<div class="scrim"><div class="modal sm${pics.length ? ' vd-pf-wide' : ''}">
             <div class="m-head"><span class="vic" style="--c:var(--acc);width:34px;height:34px;border-radius:10px">${icon('shield', 16)}</span>
               <div><div class="m-title">Проверка доказательств</div>
                 <div class="m-sub">ссылок ${res.length} · открываются ${ok}${bad ? ' · не открываются ' + bad : ''}</div></div>
               <span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
-            <div class="pane">
+            <div class="pane"><div class="vd-pf-grid"><div class="vd-pf-list">
               <div class="card">${rows}</div>
-              <div class="muted" style="font-size:12px;margin-top:10px">Скрипт сам открывает ссылки и смотрит ответ сайта. «Проверь вручную» — сайт не дал понять, есть ли файл.</div>
               <div class="btns" style="margin-top:14px">
                 <button class="btn" data-a="again">${icon('spark', 14)}Проверить заново</button>
                 <span style="flex:1"></span>
                 ${bad ? `<button class="btn pri" data-a="dead">${icon('x', 14)}Ответ «ссылки не открываются»</button>` : ''}
-              </div>
-            </div></div></div>`)
+              </div></div>
+              ${pics.length ? `<a class="vd-pf-view" target="_blank" rel="noopener noreferrer"><img referrerpolicy="no-referrer" alt=""></a>` : ''}
+            </div></div></div></div>`)
         );
+        if (pics.length) {
+            scrim.prepend(
+                U.h(`<style>
+.modal.sm.vd-pf-wide { width: min(1400px, 100%); }
+.vd-pf-wide .vd-pf-grid { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; align-items: start; }
+.vd-pf-wide .vd-pf-view { display: flex; align-items: center; justify-content: center; min-height: 240px; max-height: calc(88vh - 120px); border-radius: 14px; overflow: hidden; background: rgba(0,0,0,.35); border: 1px solid var(--line, rgba(255,255,255,.08)); }
+.vd-pf-wide .vd-pf-view img { display: block; max-width: 100%; max-height: calc(88vh - 120px); object-fit: contain; cursor: zoom-in; }
+.vd-pf-wide .vd-pf-pick.on { background: color-mix(in srgb, var(--acc) 12%, transparent); border-radius: 10px; }
+@media (max-width: 820px) { .vd-pf-wide .vd-pf-grid { grid-template-columns: 1fr; } .vd-pf-wide .vd-pf-view, .vd-pf-wide .vd-pf-view img { max-height: 70vh; } }
+</style>`)
+            );
+            const view = scrim.querySelector('.vd-pf-view'),
+                img = view.querySelector('img');
+            const show = i => {
+                img.src = pics[i].img;
+                view.href = pics[i].url;
+                scrim.querySelectorAll('[data-pic]').forEach(x => x.classList.toggle('on', +x.dataset.pic === i));
+            };
+            // картинка не загрузилась в окне — обычный список без просмотра
+            const modal = scrim.querySelector('.modal');
+            img.onerror = () => ((view.style.display = 'none'), modal.classList.remove('vd-pf-wide'));
+            img.onload = () => ((view.style.display = ''), modal.classList.add('vd-pf-wide'));
+            scrim.querySelectorAll('[data-pic]').forEach(x =>
+                x.addEventListener('click', e => {
+                    if (e.target.closest('a')) return;
+                    show(+x.dataset.pic);
+                })
+            );
+            show(0);
+        }
         const close = () => scrim.remove();
         scrim.querySelector('[data-a="x"]').onclick = close;
         scrim.addEventListener('mousedown', e => e.target === scrim && close());
@@ -16739,6 +16772,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.77',
+        [
+            'Проверка доказательств: открывшееся фото сразу видно большой картинкой справа (на телефоне — снизу); нажми на другое фото в списке, чтобы переключить'
+        ]
+    ],
     [
         '1.11.76',
         [
