@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.72
+// @version      1.11.73
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.72', // подставляет build.sh из @version
+    version: '1.11.73', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -11150,8 +11150,69 @@ const MoveDlg = {
         showTo();
         sel.classList.add('vd-mv-hide');
         sel.after(box);
+        this.dress(sel);
         // на телефоне клавиатура сама не открывается — фокус только на ПК
         if (matchMedia('(pointer:fine)').matches) setTimeout(() => q.focus(), 50);
+    },
+    // окно форума вокруг списка: поля столбиком, вопрос — коротко («Переместить 2 темы»)
+    dress(sel) {
+        const ov = sel.closest('.overlay');
+        if (ov) ov.classList.add('vd-mvo');
+        const form = sel.form;
+        if (form) form.classList.add('vd-mvf');
+        const info = form && form.querySelector('.formInfoRow');
+        const m = info && /переместить\s+(\d+)/i.exec(info.textContent);
+        if (m) {
+            const n = Number(m[1]);
+            const w = n % 10 === 1 && n % 100 !== 11 ? 'тему' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'темы' : 'тем';
+            info.innerHTML = `Переместить <b>${n}</b> ${w}`;
+        }
+    },
+    // плашка «Темы (N) · действие · Выполнить» внизу: вместо полосы во всю ширину — по центру, в цветах темы
+    barCss() {
+        if (document.getElementById('vd-imod-css')) return;
+        const st = document.createElement('style');
+        st.id = 'vd-imod-css';
+        st.textContent = `
+.inlineModBar { background: none !important; border: 0 !important; box-shadow: none !important; pointer-events: none; left: 0 !important; right: 0 !important; bottom: 14px !important; padding: 0 !important; }
+.inlineModBar-inner { pointer-events: auto; display: flex !important; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+  width: max-content !important; max-width: calc(100vw - 24px); margin: 0 auto !important; padding: 8px 10px 8px 16px !important;
+  border-radius: 16px; background: color-mix(in srgb, var(--vd-block, #15171d) 94%, #05060a) !important;
+  border: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 35%, transparent) !important;
+  box-shadow: 0 18px 40px -12px rgba(0,0,0,.9), 0 0 0 1px rgba(0,0,0,.4), 0 0 30px -12px var(--vd-acc, #ffd400) !important; animation: vdImodIn .22s ease-out; }
+@keyframes vdImodIn { from { transform: translateY(16px); opacity: 0; } }
+.inlineModBar-title { font-weight: 700; color: #fff !important; font-size: 13px; }
+.inlineModBar .iconic, .inlineModBar label { color: #c9cdd5 !important; font-size: 12.5px; }
+.inlineModBar select { height: 34px; border-radius: 10px !important; min-width: 190px; background-color: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.12) !important; color: #fff !important; }
+.inlineModBar select option { background: #15171d; color: #fff; }
+.inlineModBar .button, .inlineModBar button { height: 34px; border-radius: 10px !important; }
+.inlineModBar-close, .inlineModBar .js-inlineModClose { display: inline-grid !important; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #aeb3bd !important; background: rgba(255,255,255,.05); text-decoration: none !important; }
+.inlineModBar-close:hover, .inlineModBar .js-inlineModClose:hover { color: #fff !important; background: rgba(229,72,77,.35); }
+@media (max-width: 650px) { .inlineModBar { bottom: 70px !important; } .inlineModBar-inner { width: auto !important; margin: 0 10px !important; padding: 8px 10px !important; row-gap: 8px; } .inlineModBar select { min-width: 0; flex: 1 1 150px; } }
+/* окно «Переместить темы» */
+.overlay.vd-mvo { max-width: 620px !important; border-radius: 16px !important; overflow: clip; background: color-mix(in srgb, var(--vd-block, #15171d) 96%, #05060a) !important;
+  border: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 30%, transparent) !important; box-shadow: 0 40px 80px -24px rgba(0,0,0,.95) !important; }
+.vd-mvo .overlay-title { background: linear-gradient(90deg, color-mix(in srgb, var(--vd-acc, #ffd400) 22%, transparent), transparent 70%) !important; border-bottom: 1px solid color-mix(in srgb, var(--vd-acc, #ffd400) 25%, transparent) !important; font-size: 16px !important; font-weight: 700 !important; padding: 14px 18px !important; }
+.vd-mvo .overlay-content { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+.vd-mvf .block-container { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+.vd-mvf .block-body { padding: 14px 18px 4px !important; }
+.vd-mvf .formInfoRow { text-align: left !important; padding: 0 0 12px !important; border: 0 !important; background: none !important; font-size: 14px; color: #c9cdd5; }
+.vd-mvf .formInfoRow b { color: var(--vd-acc, #ffd400); }
+.vd-mvf .formRow { display: block !important; width: 100% !important; margin: 0 0 12px !important; border: 0 !important; }
+.vd-mvf .formRow > dt, .vd-mvf .formRow > dd { margin: 0 !important; display: block !important; width: auto !important; text-align: left !important; padding: 0 !important; background: none !important; border: 0 !important; }
+.vd-mvf .formRow > dt { padding-bottom: 6px !important; }
+.vd-mvf .formRow > dt .formRow-label { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #8d929c !important; }
+.vd-mvf .formRow > dt:empty, .vd-mvf .formRow > dt:not(:has(*)) { display: none !important; }
+.vd-mvf .formRow:not(.formSubmitRow) > dd:not(:has(.vd-mv)) { padding: 10px 12px !important; border-radius: 12px; background: rgba(255,255,255,.035) !important; border: 1px solid rgba(255,255,255,.07) !important; }
+.vd-mvf .inputChoices { margin: 0 !important; padding: 0 !important; list-style: none !important; }
+.vd-mvf .inputChoices-choice { padding: 3px 0 !important; }
+.vd-mvf .formSubmitRow { position: sticky; bottom: 0; z-index: 2; margin: 0 !important; padding: 12px 18px !important; width: auto !important;
+  background: color-mix(in srgb, var(--vd-block, #15171d) 97%, #05060a) !important; border-top: 1px solid rgba(255,255,255,.08) !important; }
+.vd-mvf .formSubmitRow-bar { display: none !important; }
+.vd-mvf .formSubmitRow-controls { padding: 0 !important; margin: 0 !important; display: flex; justify-content: flex-end; }
+.vd-mvf .formSubmitRow .button--primary { min-width: 160px; justify-content: center; }
+`;
+        (document.head || document.documentElement).appendChild(st);
     },
     scan(root) {
         (root || document).querySelectorAll(this.SEL).forEach(s => {
@@ -11163,6 +11224,7 @@ const MoveDlg = {
         });
     },
     start() {
+        this.barCss();
         this.scan();
         // окна форума добавляются прямо в <body>: следим только за его детьми, без всего дерева страницы
         new MutationObserver(ms => {
@@ -16571,6 +16633,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.73',
+        [
+            'Окно «Переместить темы» в цветах темы: поля столбиком, кнопка «Переместить» всегда видна внизу',
+            'Плашка «Темы (N) · Выполнить» — по центру снизу, а не полосой во всю ширину'
+        ]
+    ],
     [
         '1.11.72',
         [
