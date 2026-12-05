@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.78
+// @version      1.11.79
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.78', // подставляет build.sh из @version
+    version: '1.11.79', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -1019,7 +1019,7 @@ const DEFAULT_PACKS = [
             ),
             it(
                 'approve',
-                'Упоминание родных — блокировка',
+                'Оскорбление родных',
                 'Игрок получит наказание: блокировка аккаунта на 7 дней. Нарушение пункта 3.04 правил сервера.',
                 { key: 'родняб', cue: CUE.KININS }
             ),
@@ -16827,6 +16827,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.79',
+        [
+            'Ответ «Упоминание родных — блокировка» переименован в «Оскорбление родных» (бан 7 дней, 3.04); «Упоминание родных» — мут 300 минут'
+        ]
+    ],
     [
         '1.11.78',
         [
