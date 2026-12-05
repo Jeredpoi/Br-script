@@ -1,13 +1,14 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.67
+// @version      1.11.68
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
 // @match        https://logs.blackrussia.online/*
 // @grant        GM_getValue
 // @grant        GM_setValue
+// @grant        GM_listValues
 // @grant        GM_info
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
@@ -66,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.67', // подставляет build.sh из @version
+    version: '1.11.68', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -12960,6 +12961,24 @@ const SettingsUI = {
             };
             upd.appendChild(row);
         }
+        // перенос в другой браузер: зашифрованный файл, который открывает только VERDICT
+        const bk = this.card(pane, 'Перенос настроек');
+        const ex = U.h(`<button class="btn">${icon('download', 14)}Экспорт</button>`);
+        ex.onclick = async () => {
+            ex.disabled = true;
+            try {
+                const n = await Backup.export();
+                toast(`Файл настроек сохранён (${n} записей)`);
+            } catch (e) {
+                toast('Не удалось сохранить: ' + e.message, 'err');
+            }
+            ex.disabled = false;
+        };
+        const im = U.h(`<button class="btn">${icon('upload', 14)}Импорт</button>`);
+        im.onclick = () => Backup.import();
+        const both = U.h('<span style="display:inline-flex;gap:8px"></span>');
+        both.append(ex, im);
+        bk.appendChild(this.row('Файл .verdict', 'Все настройки, шаблоны, темы и фото. Открывается только VERDICT', both));
         const card = this.card(pane, 'Статистика');
         card.appendChild(
             this.row(
@@ -14350,6 +14369,124 @@ const Updater = {
         this.notify();
         setInterval(() => document.hidden || this.notify(), 5 * 60e3);
         document.addEventListener('visibilitychange', () => document.hidden || this.notify());
+    }
+};
+
+// перенос настроек в другой браузер: всё хранилище VERDICT в один зашифрованный файл .verdict.
+// Открывается только VERDICT (AES-GCM, ключ внутри скрипта); подменённый или чужой файл не примется
+const Backup = {
+    MAGIC: 'VERDICT-BACKUP-1:',
+    // служебное, что новый браузер должен завести сам: проверки обновлений, отметки, замер скорости, кэши
+    SKIP: /^vd\.(upd[A-Z]|ping|news|perfAuto|ph:|wallData|seenVersion|fbChecked|newsErr)/,
+    async key() {
+        const raw = new TextEncoder().encode('verdict:backup:' + BRAND.author + ':b7f3c91e5a');
+        const base = await crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey(
+            { name: 'PBKDF2', salt: new TextEncoder().encode('VERDICT/backup/v1'), iterations: 120000, hash: 'SHA-256' },
+            base,
+            { name: 'AES-GCM', length: 256 },
+            false,
+            ['encrypt', 'decrypt']
+        );
+    },
+    keys() {
+        if (typeof GM_listValues === 'function') {
+            try {
+                return GM_listValues().filter(k => /^vd\./.test(k) && !this.SKIP.test(k));
+            } catch {
+                /* менеджер без списка ключей */
+            }
+        }
+        // запасной путь: известные ключи настроек и данных
+        return ['settings', 'packs', 'logo', 'photos', 'ytWalls', 'photoNotes', 'myBanners2', 'mystats', 'usage', 'fbUid', 'fbHistory', 'fbMail', 'fbSeen', 'reportDraft', 'reportTab', 'packsSeen', 'itemsSeen', 'forceThreads', 'tailsStrict', 'tailsBiz', 'ownTailsStrict', 'defaultTexts', 'defaultTails', 'logsEd', 'server']
+            .map(k => 'vd.' + k)
+            .filter(k => this.raw(k) != null);
+    },
+    raw(k) {
+        try {
+            if (typeof GM_getValue === 'function') return GM_getValue(k);
+        } catch {
+            /* ignore */
+        }
+        return localStorage.getItem(k);
+    },
+    put(k, v) {
+        try {
+            if (typeof GM_setValue === 'function') return GM_setValue(k, v);
+        } catch {
+            /* ignore */
+        }
+        localStorage.setItem(k, v);
+    },
+    b64(buf) {
+        let s = '';
+        const u = new Uint8Array(buf);
+        for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+        return btoa(s);
+    },
+    unb64(s) {
+        const b = atob(s);
+        const u = new Uint8Array(b.length);
+        for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+        return u;
+    },
+    async export() {
+        const data = {};
+        this.keys().forEach(k => {
+            const v = this.raw(k);
+            if (v != null) data[k] = v;
+        });
+        const body = new TextEncoder().encode(JSON.stringify({ app: 'verdict', v: 1, ver: BRAND.version, at: Date.now(), data }));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.key(), body);
+        const all = new Uint8Array(12 + ct.byteLength);
+        all.set(iv);
+        all.set(new Uint8Array(ct), 12);
+        const d = new Date();
+        const name = `verdict-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.verdict`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([this.MAGIC + this.b64(all)], { type: 'application/octet-stream' }));
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+        return Object.keys(data).length;
+    },
+    async read(text) {
+        text = String(text || '').trim();
+        if (!text.startsWith(this.MAGIC)) throw new Error('Это не файл настроек VERDICT');
+        let plain;
+        try {
+            const all = this.unb64(text.slice(this.MAGIC.length));
+            plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.slice(0, 12) }, await this.key(), all.slice(12));
+        } catch {
+            throw new Error('Файл повреждён или изменён');
+        }
+        const j = JSON.parse(new TextDecoder().decode(plain));
+        if (!j || j.app !== 'verdict' || !j.data) throw new Error('Это не файл настроек VERDICT');
+        return j;
+    },
+    import() {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = '.verdict';
+        inp.onchange = async () => {
+            const f = inp.files[0];
+            if (!f) return;
+            try {
+                const j = await this.read(await f.text());
+                const n = Object.keys(j.data).length;
+                const when = new Date(j.at).toLocaleString('ru-RU');
+                if (!confirm(`Загрузить настройки VERDICT ${j.ver} от ${when}?\nТекущие настройки этого браузера заменятся (${n} записей), страница перезагрузится.`)) return;
+                Object.entries(j.data).forEach(([k, v]) => /^vd\./.test(k) && v != null && this.put(k, v));
+                toast('Настройки перенесены — перезагружаю страницу');
+                setTimeout(() => location.reload(), 700);
+            } catch (e) {
+                toast(e.message, 'err');
+            }
+        };
+        inp.click();
     }
 };
 
@@ -16073,8 +16210,12 @@ const Bridge = {
         // «VERDICT Логи» сообщает свою версию — в «О скрипте» появляется проверка его обновлений
         document.addEventListener('verdict:logs', e => {
             try {
-                const v = JSON.parse(e.detail).v;
+                const d = JSON.parse(e.detail);
+                const v = d.v;
                 if (/^\d+\.\d+\.\d+$/.test(v) && Store.get('logsVer', '') !== v) Store.set('logsVer', v);
+                // какая сборка стоит (полная / только Аналитика / только Админ-действия) — обновлять ту же
+                const ed = ['an', 'adm'].includes(d.e) ? d.e : 'full';
+                if (Store.get('logsEd', 'full') !== ed) Store.set('logsEd', ed);
             } catch {
                 /* чужое событие */
             }
@@ -16114,12 +16255,16 @@ function fastVersion(url) {
 // обновления «VERDICT Логи»: версия из опубликованной шапки скрипта
 const LogsUpdate = {
     BASE: 'https://raw.githubusercontent.com/Jeredpoi/BRr-Logs/main/',
+    file() {
+        const ed = Store.get('logsEd', 'full');
+        return ed === 'an' || ed === 'adm' ? 'verdict-logs-' + ed : 'verdict-logs';
+    },
     check() {
         if (typeof GM_xmlhttpRequest !== 'function') return Promise.resolve({ err: 'нет связи' });
-        return fastVersion(this.BASE + 'verdict-logs.meta.js').then(r => (r.v ? r : { err: r.status === 404 ? 'репозиторий закрыт или файла нет' : r.status ? 'ответ ' + r.status : r.timeout ? 'долго не отвечает' : 'нет связи' }));
+        return fastVersion(this.BASE + this.file() + '.meta.js').then(r => (r.v ? r : { err: r.status === 404 ? 'репозиторий закрыт или файла нет' : r.status ? 'ответ ' + r.status : r.timeout ? 'долго не отвечает' : 'нет связи' }));
     },
     install() {
-        window.open(this.BASE + 'verdict-logs.user.js?t=' + Date.now(), '_blank', 'noopener');
+        window.open(this.BASE + this.file() + '.user.js?t=' + Date.now(), '_blank', 'noopener');
     }
 };
 
@@ -16147,6 +16292,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.68',
+        [
+            'Перенос настроек в другой браузер: «О скрипте» → «Перенос настроек» → Экспорт сохраняет всё (настройки, шаблоны, темы, фото) в зашифрованный файл .verdict, Импорт в новом браузере загружает его обратно. Файл открывает только VERDICT',
+            'Сайт логов: «Проверить обновления» VERDICT Логи обновляет именно ту сборку, что у тебя стоит'
+        ]
+    ],
     [
         '1.11.67',
         [
