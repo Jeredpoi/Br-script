@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.71
+// @version      1.11.72
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.71', // подставляет build.sh из @version
+    version: '1.11.72', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -288,6 +288,7 @@ const DEFAULT_SETTINGS = {
     threadAge: true, // сколько прошло с создания темы
     nickCopy: true, // ники Имя_Фамилия в постах подсвечены и копируются по клику
     imgPreview: true, // ссылки на фото открываются в окне быстрого просмотра
+    move: { servers: '' }, // «Переместить темы»: какие серверы показывать («49, 12», «все»); пусто — сервер раздела
     skipLeave: true, // без страницы «Пожалуйста, будьте осторожны» перед внешними ссылками
     qnav: { on: true, counts: true, place: 'top', items: [], groups: [] }, // быстрая навигация в шапке: { id, name, url, group }
     reports: { nick: '', level: '', position: '' }, // норма и доп. репорт: что подставлять в отчёт
@@ -10961,6 +10962,234 @@ const BBPop = {
     }
 };
 
+// «Переместить темы»: вместо родного списка на 4000 разделов — поиск и разделы своего сервера, прокрутка одинаковая во всех браузерах.
+// Родной <select> остаётся в форме (скрытым) и получает выбранное значение — отправка формы как у форума.
+const MoveDlg = {
+    SEL: 'select[name="target_node_id"]',
+    // какие серверы показывать: из настройки («49, 12» или «все»), иначе сервер раздела, где открыта тема
+    servers() {
+        const raw = String((Settings.get().move || {}).servers || '').trim();
+        if (/^(все|всё|all|\*)$/i.test(raw)) return null;
+        const own = (raw.match(/\d+/g) || []).map(Number).filter(n => n > 0 && n < 1000);
+        if (own.length) return own;
+        const m = /Сервер\s*№\s*(\d+)/i.exec(Page.crumbs());
+        if (m) return [Number(m[1])];
+        const last = Store.get('moveSrv', null);
+        return Array.isArray(last) && last.length ? last : null;
+    },
+    // дерево из родного списка: глубина — число неразрывных пробелов перед названием
+    tree(sel) {
+        const out = [],
+            stack = [];
+        [...sel.options].forEach((o, i) => {
+            const raw = o.textContent || '';
+            const depth = (raw.match(/^[\s ]*/)[0].match(/ /g) || []).length;
+            const t = raw.replace(/^[\s ]+/, '').trim();
+            stack.length = depth;
+            const n = { i, v: o.value, t, depth, dis: o.disabled, up: stack.filter(Boolean) };
+            stack[depth] = n;
+            out.push(n);
+        });
+        return out;
+    },
+    srvOf(n) {
+        for (const x of [n, ...n.up.slice().reverse()]) {
+            const m = /Сервер\s*№\s*(\d+)/i.exec(x.t);
+            if (m) return Number(m[1]);
+        }
+        return 0;
+    },
+    // разделы сервера: его ветка, а также разделы с его названием («Технический раздел | KHABAROVSK»)
+    allowed(nodes, nums) {
+        if (!nums) return nodes;
+        const set = new Set(nums);
+        const names = new Set();
+        nodes.forEach(n => {
+            const m = /Сервер\s*№\s*(\d+)\s*\|\s*([A-ZА-ЯЁ-]+)/i.exec(n.t);
+            if (m && set.has(Number(m[1]))) names.add(m[2].toUpperCase());
+        });
+        const byName = n => {
+            const m = /\|\s*([A-ZА-ЯЁ-]+)\s*$/i.exec(n.t);
+            return !!m && names.has(m[1].toUpperCase());
+        };
+        const ok = n => set.has(this.srvOf(n)) || byName(n) || n.up.some(byName);
+        return nodes.filter(ok);
+    },
+    css() {
+        if (document.getElementById('vd-move-css')) return;
+        const st = document.createElement('style');
+        st.id = 'vd-move-css';
+        st.textContent = `
+.vd-mv { --a: var(--vd-acc, #ffd400); display: flex; flex-direction: column; gap: 8px; width: 100%; font-size: 13px; color: #e8eaef; }
+.vd-mv-top { display: flex; gap: 8px; align-items: center; }
+.vd-mv-q { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.12); background: rgba(8,9,13,.55); color: #fff; font: inherit; outline: none; }
+.vd-mv-q:focus { border-color: color-mix(in srgb, var(--a) 60%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 18%, transparent); }
+.vd-mv-srv { flex: none; font-size: 12px; color: #aeb3bd; white-space: nowrap; }
+.vd-mv-list { max-height: min(52vh, 460px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+  border-radius: 12px; border: 1px solid rgba(255,255,255,.09); background: rgba(8,9,13,.5); padding: 4px;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--a) 55%, transparent) transparent; }
+.vd-mv-list::-webkit-scrollbar { width: 8px; }
+.vd-mv-list::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--a) 50%, transparent); border-radius: 8px; }
+.vd-mv-h { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: color-mix(in srgb, var(--a) 70%, #fff); }
+.vd-mv-sub { text-transform: none; letter-spacing: 0; font-size: 12px; color: #aeb3bd; }
+.vd-mv-i { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 7px 10px; border-radius: 8px; cursor: pointer; line-height: 1.3; }
+.vd-mv-i:hover, .vd-mv-i.hl { background: rgba(255,255,255,.07); }
+.vd-mv-i.on { background: color-mix(in srgb, var(--a) 22%, transparent); box-shadow: inset 3px 0 0 var(--a); color: #fff; font-weight: 600; }
+.vd-mv-i small { display: block; font-size: 11px; color: #8d929c; font-weight: 400; margin-top: 1px; }
+.vd-mv-i mark { background: none; color: var(--a); font-weight: 700; }
+.vd-mv-none { padding: 14px 10px; color: #8d929c; }
+.vd-mv-to { font-size: 12.5px; color: #aeb3bd; }
+.vd-mv-to b { color: #fff; }
+.vd-mv-to:empty { display: none; }
+.vd-mv-hide { display: none !important; }
+`;
+        document.head.appendChild(st);
+    },
+    attach(sel) {
+        if (sel.__vdMove) return;
+        sel.__vdMove = true;
+        this.css();
+        const all = this.tree(sel);
+        const nums = this.servers();
+        const base = this.allowed(all, nums);
+        // список своего сервера пуст (в форме его нет) — показываем все разделы
+        const pool = base.some(n => !n.dis) ? base : all;
+        const scoped = pool !== all;
+        const box = U.h(`<div class="vd-mv">
+  <div class="vd-mv-top"><input class="vd-mv-q" type="search" placeholder="Поиск раздела" autocomplete="off">${scoped ? `<span class="vd-mv-srv">${nums.length > 1 ? 'Серверы' : 'Сервер'} №${nums.join(', №')}</span>` : ''}</div>
+  <div class="vd-mv-list" role="listbox"></div>
+  <div class="vd-mv-to"></div>
+</div>`);
+        const q = box.querySelector('.vd-mv-q'),
+            list = box.querySelector('.vd-mv-list'),
+            to = box.querySelector('.vd-mv-to');
+        const path = n => n.up.map(x => x.t).join(' › ');
+        const showTo = () => {
+            const n = all.find(x => x.v === sel.value && !x.dis);
+            to.innerHTML = n && sel.selectedIndex > -1 && sel.dataset.vdPicked ? `Куда: <b>${U.esc(n.t)}</b>${n.up.length ? ' · ' + U.esc(path(n)) : ''}` : '';
+        };
+        const pick = n => {
+            sel.value = n.v;
+            sel.dataset.vdPicked = '1';
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+            if (scoped) Store.set('moveSrv', nums);
+            list.querySelectorAll('.vd-mv-i.on').forEach(b => b.classList.remove('on'));
+            const b = list.querySelector(`.vd-mv-i[data-v="${CSS.escape(n.v)}"]`);
+            if (b) b.classList.add('on');
+            showTo();
+        };
+        const mark = (t, qq) => {
+            const i = U.norm(t).indexOf(qq);
+            return i < 0 ? U.esc(t) : U.esc(t.slice(0, i)) + '<mark>' + U.esc(t.slice(i, i + qq.length)) + '</mark>' + U.esc(t.slice(i + qq.length));
+        };
+        let items = [],
+            hl = -1;
+        const draw = () => {
+            const qq = U.norm(q.value).trim();
+            const cur = sel.dataset.vdPicked ? sel.value : '';
+            let html = '';
+            items = [];
+            if (qq) {
+                // поиск: подходящие по названию или по пути, путь — подписью
+                pool.filter(n => !n.dis && (U.norm(n.t).includes(qq) || U.norm(path(n)).includes(qq))).forEach(n => {
+                    items.push(n);
+                    html += `<button type="button" class="vd-mv-i${n.v === cur ? ' on' : ''}" data-v="${U.esc(n.v)}" data-k="${items.length - 1}">${mark(n.t, qq)}${n.up.length ? `<small>${U.esc(path(n))}</small>` : ''}</button>`;
+                });
+            } else {
+                // дерево по группам: заголовок — путь до ветки, ветка с большим числом разделов (сам сервер) — первой
+                const inPool = new Set(pool);
+                const groups = new Map();
+                pool.forEach(n => {
+                    const out = n.up.filter(x => !inPool.has(x));
+                    const key = out.map(x => x.t).join(' › ');
+                    if (!groups.has(key)) groups.set(key, { key, base: out.length, rows: [] });
+                    groups.get(key).rows.push(n);
+                });
+                [...groups.values()]
+                    .sort((x, y) => y.rows.length - x.rows.length)
+                    .forEach(g => {
+                        if (g.key) html += `<div class="vd-mv-h">${U.esc(g.key)}</div>`;
+                        g.rows.forEach(n => {
+                            const pad = 10 + Math.max(0, n.depth - g.base) * 14;
+                            if (n.dis) {
+                                html += `<div class="vd-mv-h vd-mv-sub" style="padding-left:${pad}px">${U.esc(n.t)}</div>`;
+                                return;
+                            }
+                            items.push(n);
+                            html += `<button type="button" class="vd-mv-i${n.v === cur ? ' on' : ''}" data-v="${U.esc(n.v)}" data-k="${items.length - 1}" style="padding-left:${pad}px">${U.esc(n.t)}</button>`;
+                        });
+                    });
+            }
+            list.innerHTML = html || '<div class="vd-mv-none">Ничего не найдено</div>';
+            hl = -1;
+        };
+        const light = k => {
+            const bs = list.querySelectorAll('.vd-mv-i');
+            bs.forEach(b => b.classList.remove('hl'));
+            hl = Math.max(0, Math.min(items.length - 1, k));
+            const b = bs[hl];
+            if (b) b.classList.add('hl'), b.scrollIntoView({ block: 'nearest' });
+        };
+        list.addEventListener('click', e => {
+            const b = e.target.closest('.vd-mv-i');
+            if (b) pick(items[Number(b.dataset.k)]);
+        });
+        q.addEventListener('input', draw);
+        q.addEventListener('keydown', e => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                light(hl + (e.key === 'ArrowDown' ? 1 : -1));
+            } else if (e.key === 'Enter') {
+                // Enter не отправляет форму: только выбирает раздел
+                e.preventDefault();
+                const n = items[hl < 0 ? 0 : hl];
+                if (n) pick(n);
+            }
+        });
+        draw();
+        showTo();
+        sel.classList.add('vd-mv-hide');
+        sel.after(box);
+        // на телефоне клавиатура сама не открывается — фокус только на ПК
+        if (matchMedia('(pointer:fine)').matches) setTimeout(() => q.focus(), 50);
+    },
+    scan(root) {
+        (root || document).querySelectorAll(this.SEL).forEach(s => {
+            try {
+                this.attach(s);
+            } catch (err) {
+                console.warn('VERDICT:', err);
+            }
+        });
+    },
+    start() {
+        this.scan();
+        // окна форума добавляются прямо в <body>: следим только за его детьми, без всего дерева страницы
+        new MutationObserver(ms => {
+            for (const m of ms)
+                for (const n of m.addedNodes)
+                    if (n.nodeType === 1 && n.querySelector && n.querySelector(this.SEL)) this.scan(n);
+        }).observe(document.body, { childList: true });
+        // содержимое окна иногда вставляется в уже добавленный контейнер — проверяем ещё раз после кликов
+        const later = U.debounce(() => this.scan(), 700);
+        document.addEventListener('click', later, true);
+        // перемещать «в никуда» нельзя: без выбора раздела кнопка «Переместить» просит выбрать
+        document.addEventListener(
+            'submit',
+            e => {
+                const sel = e.target && e.target.querySelector && e.target.querySelector(this.SEL);
+                if (!sel || !sel.__vdMove || sel.dataset.vdPicked) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                toast('Выбери раздел, куда переместить', 'info');
+                const q = sel.parentNode.querySelector('.vd-mv-q');
+                if (q) q.focus();
+            },
+            true
+        );
+    }
+};
+
 // возраст темы рядом с датой создания: «6д 9ч»; чем дольше тема ждёт, тем заметнее метка
 const Age = {
     text(ms) {
@@ -12814,6 +13043,17 @@ const SettingsUI = {
                 )
             )
         );
+        {
+            const inp = U.h(`<input class="inp" style="width:120px" placeholder="сервер раздела">`);
+            inp.value = (s.move && s.move.servers) || '';
+            inp.onchange = () =>
+                Settings.patch(x => {
+                    x.move = Object.assign({}, x.move, { servers: inp.value.trim() });
+                });
+            g.appendChild(
+                this.row('Перемещение тем — серверы', 'Номера через запятую или «все». Пусто — сервер раздела, где открыта тема', inp)
+            );
+        }
         g.appendChild(
             this.row(
                 'Быстрый просмотр фото',
@@ -16332,6 +16572,13 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.11.72',
+        [
+            '«Переместить темы»: вместо списка из 4000 разделов — поиск и только разделы своего сервера, прокрутка работает во всех браузерах',
+            'Какие серверы показывать — в Настройках («Перемещение тем — серверы»: номера или «все»); без выбора раздела тема не переместится'
+        ]
+    ],
+    [
         '1.11.71',
         [
             '«Похоже» точнее: оскорбление родных — блокировка, а не «упоминание»; обмен без полученных вещей — обман; сочетание слов весит больше одного слова',
@@ -17627,6 +17874,7 @@ function boot() {
         safe(mountAutograph);
         safe(() => Logo.apply());
         safe(() => QNav.mount());
+        safe(() => MoveDlg.start());
         Bus.on('settings', () => safe(() => QNav.mount()));
         safe(() => Stuck.start());
         // превью тем прошлых версий (~1 МБ в хранилище форума) больше не нужны
