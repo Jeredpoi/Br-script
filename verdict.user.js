@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.70
+// @version      1.11.71
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.70', // подставляет build.sh из @version
+    version: '1.11.71', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -928,7 +928,7 @@ const DEFAULT_PACKS = [
                 'approve',
                 'Обман / мошенничество',
                 'Игрок получит наказание: бессрочная блокировка аккаунта (PermBan). Нарушение пункта 2.05 правил сервера. Разблокировка — только после возврата имущества.',
-                { key: 'обман', cue: 'обман|кинул|развел|скам|мошен' }
+                { key: 'обман', cue: 'обман|кинул|развел|скам|мошен|(обмен|обменял|трейд|продал|купил)[^.\\n]{0,80}(нет|не было|пропал|не (получил|отдал|передал|пришл))|не отдал|не передал' }
             ),
             it(
                 'approve',
@@ -978,14 +978,16 @@ const DEFAULT_PACKS = [
                 'Игрок получит наказание: Mute на 300 минут. Нарушение пункта 3.04 правил сервера.',
                 {
                     key: 'родня',
-                    cue: 'родн|(^|[^а-яa-z])мат(ь|ери)([^а-яa-z]|$)|(^|[^а-яa-z])мам[уаеы]|отц|родител|(^|[^а-яa-z])(mq|rnq)([^а-яa-z]|$)'
+                    cue: 'родн|(^|[^а-яa-z])мат(ь|ери)([^а-яa-z]|$)|(^|[^а-яa-z])мам[уаеы]|отц|родител|(^|[^а-яa-z])(mq|rnq)([^а-яa-z]|$)',
+                    // оскорбили родных — это уже блокировка, а не «упоминание»
+                    nocue: '(оск|обозвал|послал|покрыл|матом)[^.\\n]{0,40}(родн|мат(ь|ери|ерью)|мам|отц|родител|сестр|бабушк)|(родн|мам|мат(ь|ери))[^.\\n]{0,40}(оск|обозвал|послал)'
                 }
             ),
             it(
                 'approve',
                 'Упоминание родных — блокировка',
                 'Игрок получит наказание: блокировка аккаунта на 7 дней. Нарушение пункта 3.04 правил сервера.',
-                { key: 'родняб' }
+                { key: 'родняб', cue: '(оск|обозвал|послал|покрыл|матом)[^.\\n]{0,40}(родн|мат(ь|ери|ерью)|мам|отц|родител|сестр|бабушк)|(родн|мам|мат(ь|ери))[^.\\n]{0,40}(оск|обозвал|послал)' }
             ),
             it(
                 'approve',
@@ -2364,7 +2366,7 @@ const Analyzer = {
         );
         const videos = uniq
             .filter(h =>
-                /youtu\.?be|rutube|vk\.com\/(video|clip)|vkvideo|disk\.yandex|drive\.google|cloud\.mail/.test(h)
+                /youtu\.?be|rutube|vk\.com\/(video|clip)|vkvideo|vk\.com\/.*[?&]z=video|disk\.yandex|yadi\.sk|drive\.google|cloud\.mail|dzen\.ru|ok\.ru\/video|vimeo|twitch\.tv|streamable|dropbox|mega\.nz|files\.fm|\.(mp4|mov|webm|mkv)(\?|$)/i.test(h)
             )
             .concat(embeds);
         const kinds = new Set(packs.map(p => p.kind));
@@ -2397,7 +2399,7 @@ const Analyzer = {
         const proofs = uniq.length + media - social.length;
         if ((evidence || kinds.has('rps') || kinds.has('org')) && uniq.length + Page.postMedia(post) === 0) tag('noproof', 'В теме нет ни одной ссылки или вложения', true);
         if (kinds.has('complaint') && videos.length && !timecodes)
-            tag('timecode', 'Есть видео, но не указаны тайм-коды (нужны, если видео > 3 мин)', true);
+            tag('timecode', 'Есть видео, но не указаны тайм-коды (нужны, только если видео > 3 мин)');
         const needNumbered = kinds.has('app') ? 5 : kinds.has('complaint') || kinds.has('appeal') ? 4 : 0;
         const fm = kinds.has('complaint') || kinds.has('appeal') ? this.formMiss(text, numbered) : null;
         if (fm) {
@@ -2408,7 +2410,10 @@ const Analyzer = {
         if (kinds.has('bio') && words < 200) tag('short', `Всего ${words} слов — для биографии маловато`, true);
         if (evidence && social.length)
             tag('social', `Ссылка на соцсеть: ${social[0].replace(/^https?:\/\/(www\.)?/, '').slice(0, 40)}`, !proofs);
-        if (kinds.has('complaint') && proofs > 0 && !videos.length) tag('screens', 'Только скриншоты, видео нет');
+        const IMG = /imgur|yapx|ibb\.co|imgbb|prnt\.sc|prntscr|gyazo|lightshot|postimg|radikal|skr\.sh|\.(png|jpe?g|webp|gif|bmp)(\?|$)/i;
+        // незнакомая ссылка (не картинка и не соцсеть) — может быть видео: «только скриншоты» не говорим
+        const unknown = uniq.filter(h => !IMG.test(h) && !social.includes(h) && !videos.includes(h));
+        if (kinds.has('complaint') && proofs > 0 && !videos.length && !unknown.length) tag('screens', 'Только скриншоты, видео нет');
         const age = this.daysSince(text);
         if (evidence && age > 2) tag('late', `Самая поздняя дата в теме — ${age} дн. назад`);
         if (
@@ -2461,10 +2466,13 @@ const Match = {
         if (!an || !an.tags) return null;
         // у старых сохранённых ответов hint/cue нет, берём из стандартных
         const d = pack && Packs.defaultOf(pack, item);
-        const hint = item.hint || (d && d.hint);
+        // у стандартного ответа слова берём из текущей версии скрипта (в сохранённых наборах — старая копия)
+        const hint = (d && d.hint) || item.hint;
         const t = hint && an.tags[hint];
         if (t) return { strong: t.strong, why: t.why };
-        const cue = item.cue || (d && d.cue);
+        const nocue = (d && d.nocue) || item.nocue;
+        if (nocue && an.text && new RegExp(nocue, 'i').test(an.text)) return null;
+        const cue = (d && d.cue) || item.cue || this.titleCue(item.title);
         if (!cue || !an.text) return null;
         let re;
         try {
@@ -2477,8 +2485,22 @@ const Match = {
         // вес: в сути жалобы и в заголовке — больше, чем просто где-то в тексте; повторы — чуть больше
         const inGist = an.gist && new RegExp(cue, 'i').test(an.gist);
         const inTitle = an.title && new RegExp(cue, 'i').test(an.title);
-        const score = (inGist ? 3 : 0) + (inTitle ? 2 : 0) + Math.min(3, hits.length);
+        // сочетание слов (cue со «связкой» [^…]{0,N}) точнее одного слова — выше
+        const combo = /\{0,\d+\}/.test(cue) ? 3 : 0;
+        const score = (inGist ? 3 : 0) + (inTitle ? 2 : 0) + Math.min(3, hits.length) + combo;
         return { strong: false, score, why: `${inGist ? 'В сути' : inTitle ? 'В заголовке' : 'В тексте'}: «${hits[0].trim()}»` };
+    },
+    // свой ответ без слов-подсказок: все слова названия («Оск родных» → оск…, родн…) рядом в тексте
+    titleCue(title) {
+        const STOP = /^(нет|без|для|при|или|над|под|про|все|так|как|это|игрок[а-я]*|жалоб[а-я]*|ответ[а-я]*|отказ[а-я]*|одобрен[а-я]*|наказан[а-я]*)$/i;
+        const w = String(title || '')
+            .toLowerCase()
+            .replace(/ё/g, 'е')
+            .match(/[а-яa-z]{3,}/g);
+        const st = (w || []).filter(x => !STOP.test(x)).map(x => x.slice(0, x.length > 5 ? 4 : 3));
+        if (st.length < 2) return '';
+        const [a, b] = st;
+        return `${a}[^.\\n]{0,40}${b}|${b}[^.\\n]{0,40}${a}`;
     }
 };
 
@@ -16309,6 +16331,14 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.71',
+        [
+            '«Похоже» точнее: оскорбление родных — блокировка, а не «упоминание»; обмен без полученных вещей — обман; сочетание слов весит больше одного слова',
+            'Свои ответы тоже подсказываются: по двум главным словам названия («Оск родных» — если в жалобе рядом «оск…» и «родн…»)',
+            'Тайм-коды больше не подсказываются как обязательные; незнакомая ссылка в доказательствах не считается «только скриншотами»'
+        ]
+    ],
     [
         '1.11.70',
         [
