@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.66
+// @version      1.11.67
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -66,7 +66,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.66', // подставляет build.sh из @version
+    version: '1.11.67', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -15953,6 +15953,8 @@ function logsCss(s) {
   --vd-glass: color-mix(in srgb, var(--vd-block) ${glass}%, transparent); --vd-line: color-mix(in srgb, var(--vd-border) ${Colors.auto(s, 'border') ? 12 : 40}%, transparent); }
 #vd-wall::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(5,6,9,${Math.min(0.95, t.dim + 0.15)}), rgba(5,6,9,${Math.min(0.95, t.dim + 0.05)}) 30%, rgba(5,6,9,${Math.min(0.95, t.dim + 0.2)})); }
 html { background: #07080b !important; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--vd-acc) 55%, transparent) transparent; }
+:root { color-scheme: dark; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--vd-acc) 55%, transparent) transparent; }
 body, #app, #game-logs-app, .bg-dark, main, .container-fluid, #content-placeholder { background-color: transparent !important; }
 #content-placeholder { background-image: none !important; }
 body { color: #e4e6eb !important; }
@@ -15971,7 +15973,7 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; text-shadow: 0 0 22px color-mix
 .dropdown-menu, .modal-content, .offcanvas { background: color-mix(in srgb, var(--vd-block) 92%, #0b0c10) !important; }
 /* панель фильтров — отдельная карточка с отступом от краёв и тенью; размер и сворачивание — как у сайта (отступ — прозрачной рамкой) */
 #log-filter-section { box-sizing: border-box !important; border: 12px solid transparent !important; background: color-mix(in srgb, var(--vd-block) 94%, #07080b) padding-box !important; background-clip: padding-box !important;
-  border-radius: 30px !important; filter: drop-shadow(0 18px 34px rgba(0,0,0,.75));
+  border-radius: 30px !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vd-acc) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.06) !important; }
 #log-filter { background: transparent !important; border: 0 !important; border-radius: 0 !important; position: relative; }
 #log-filter .close-btn { top: 10px !important; right: 10px !important; width: 32px !important; height: 32px !important; padding: 0 !important; display: grid; place-items: center; border-radius: 9px !important;
@@ -15983,7 +15985,21 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; text-shadow: 0 0 22px color-mix
 /* вся ширина экрана под таблицу (сайт ограничивает 1600px) */
 #logs { max-width: none !important; }
 /* панель фильтров — постоянной ширины, иначе её растягивают строки быстрых кнопок */
-#log-filter-section { flex: 0 0 var(--vdl-fw, 390px) !important; width: var(--vdl-fw, 390px) !important; max-width: var(--vdl-fw, 390px) !important; min-width: 0 !important; }
+#log-filter-section { flex: 0 1 var(--vdl-fw, 390px) !important; width: var(--vdl-fw, 390px) !important; max-width: var(--vdl-fw, 390px) !important; min-width: 300px !important; }
+/* таблица держит свою ширину, панель ужимается до 300px — за край экрана не уезжает */
+#logs-section { flex: 1 1 0 !important; }
+#log-filter .main-btns .btn { white-space: nowrap; padding-left: 8px !important; padding-right: 8px !important; }
+#log-table tr.second-row td { overflow-wrap: anywhere; }
+#log-table tr.first-row td:nth-child(2), #log-table tr.first-row td:nth-child(8), #log-table tr.first-row td:nth-child(9) { white-space: nowrap; }
+@media (max-width: 1599.98px) {
+  #log-table { font-size: 13px; }
+  #log-table thead th { white-space: normal !important; padding: 8px 6px !important; font-size: 12px !important; }
+  #log-table td { padding: 6px 5px; }
+}
+@media (max-width: 1365.98px) {
+  #log-table tr.first-row td:nth-child(2) { white-space: normal; }
+  .vdl-uuidv { max-width: 64px; }
+}
 #log-filter-section .vdl-fx, #log-filter-section .vdl-dates { min-width: 0; max-width: 100%; }
 .form-label, label { color: rgba(232,234,238,.72) !important; font-size: 12.5px !important; font-weight: 600 !important; margin: 8px 0 4px !important; }
 #log-filter .input-group-text { min-width: 56px; justify-content: center; }
@@ -16131,6 +16147,14 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.67',
+        [
+            'Живой фон (YouTube, видео, сцены, дорога) больше не выключается экономным режимом и системной настройкой «меньше анимации»',
+            'Firefox: ролик YouTube на фоне показывается, даже если плеер не отвечает; если браузер запретил автозапуск — фон стартует по первому клику',
+            'Сайт логов: в узком окне таблица сужается, а панель фильтров больше не уезжает за правый край; тонкие полосы прокрутки и тёмные поля в Firefox'
+        ]
+    ],
     [
         '1.11.66',
         ['Сайт логов: шапка таблицы в цвет строк — светлый текст, значки сортировки в акценте, выше и крупнее']
@@ -16890,11 +16914,12 @@ const Theme = {
                 // живой фон — и на сайте логов (анимация фона всегда включена)
                 const vid = s.theme.rotate === 'off' && w.kind === 'video' && w.id;
                 const yt = s.theme.rotate === 'off' && w.kind === 'yt' && w.id;
-                if (scene && !Fx.reduced()) this.setScene(scene);
-                else if (vid && !Fx.reduced()) this.setVideo(vid);
-                else if (yt && !Fx.reduced() && !Perf.light()) this.setYouTube(yt, w.start, w.end);
-                else if (G && G.road && !Fx.reduced()) this.setRoad(w.seed);
-                else if (G && G.live && !Fx.reduced()) this.setLive(w.seed);
+                // системная «меньше анимации» и экономный режим живой фон не выключают (анимация фона всегда включена)
+                if (scene) this.setScene(scene);
+                else if (vid) this.setVideo(vid);
+                else if (yt) this.setYouTube(yt, w.start, w.end);
+                else if (G && G.road) this.setRoad(w.seed);
+                else if (G && G.live) this.setLive(w.seed);
                 // фон рисуется после первой отрисовки страницы: генерация (~200 мс при первом заходе) не задерживает форум
                 else
                     requestAnimationFrame(() =>
@@ -16974,9 +16999,19 @@ const Theme = {
         // во фоновой вкладке ролик стоит — не тратит батарею
         const vis = () => (document.hidden ? v.pause() : v.play().catch(() => {}));
         document.addEventListener('visibilitychange', vis);
+        // автозапуск запрещён браузером — запускаем при первом клике/клавише
+        const kick = () => {
+            if (v.paused && !document.hidden) v.play().catch(() => {});
+            document.removeEventListener('pointerdown', kick, true);
+            document.removeEventListener('keydown', kick, true);
+        };
+        document.addEventListener('pointerdown', kick, true);
+        document.addEventListener('keydown', kick, true);
         this.swap(layer, {
             stop() {
                 document.removeEventListener('visibilitychange', vis);
+                document.removeEventListener('pointerdown', kick, true);
+                document.removeEventListener('keydown', kick, true);
                 v.pause();
                 v.removeAttribute('src');
                 v.load();
@@ -17067,8 +17102,11 @@ const Theme = {
             }, 700);
         };
         const onMsg = e => {
+            // Firefox + песочница Tampermonkey: окна могут не совпасть по ссылке — такие сообщения не разбираем,
+            // ролик тогда покажет страховка ниже
             const P = e.source === A.f.contentWindow ? A : e.source === B.f.contentWindow ? B : null;
             if (!P) return;
+            P.heard = true;
             let d;
             try {
                 d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
@@ -17113,7 +17151,19 @@ const Theme = {
             }
             if (P.time > stop - 0.9) swapPlayers();
         };
-        addEventListener('message', onMsg);
+        window.addEventListener('message', onMsg);
+        // события плеера не доходят — всё равно показываем ролик (беззвучный автозапуск разрешён)
+        const safety = setTimeout(() => {
+            if (layer.isConnected && !A.heard && !B.heard) A.show(true);
+        }, 8000);
+        // автозапуск запрещён браузером — запускаем при первом клике/клавише
+        const kick = () => {
+            cur.send('playVideo');
+            document.removeEventListener('pointerdown', kick, true);
+            document.removeEventListener('keydown', kick, true);
+        };
+        document.addEventListener('pointerdown', kick, true);
+        document.addEventListener('keydown', kick, true);
         this.wall.appendChild(layer);
         this._tok = (this._tok || 0) + 1;
         Photo.wall(null);
@@ -17122,7 +17172,10 @@ const Theme = {
         this.swap(layer, {
             stop() {
                 document.removeEventListener('visibilitychange', vis);
-                removeEventListener('message', onMsg);
+                window.removeEventListener('message', onMsg);
+                clearTimeout(safety);
+                document.removeEventListener('pointerdown', kick, true);
+                document.removeEventListener('keydown', kick, true);
                 A.f.src = B.f.src = 'about:blank';
             }
         });
