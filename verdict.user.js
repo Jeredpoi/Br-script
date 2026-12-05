@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.77
+// @version      1.11.78
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.77', // подставляет build.sh из @version
+    version: '1.11.78', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -3233,6 +3233,9 @@ const ProofCheck = {
             if (r.status === 404 || r.status === 410)
                 return { state: 'dead', why: 'скриншот удалён (' + r.status + ')' };
             if (r.status >= 400) return { state: 'dead', why: 'сайт вернул ошибку ' + r.status };
+            // radikal.host и др.: проверка браузера — один раз открыть ссылку, дальше браузер помнит
+            if (/проверяем браузер|just a moment|checking your browser|cf-challenge|включите javascript и cookie/i.test(r.text))
+                return { state: 'unknown', why: 'сайт проверяет браузер — открой ссылку один раз и нажми «Проверить заново»' };
             return { state: 'unknown', why: 'картинку на странице не нашёл — открой вручную' };
         }
         // заглушки «картинка удалена» у хостингов
@@ -3363,17 +3366,24 @@ const ProofPanel = {
 @media (max-width: 820px) { .vd-pf-wide .vd-pf-grid { grid-template-columns: 1fr; } .vd-pf-wide .vd-pf-view, .vd-pf-wide .vd-pf-view img { max-height: 70vh; } }
 </style>`)
             );
-            const view = scrim.querySelector('.vd-pf-view'),
-                img = view.querySelector('img');
+            const view = scrim.querySelector('.vd-pf-view');
+            let img = view.querySelector('img');
+            let cur = -1;
             const show = i => {
-                img.src = pics[i].img;
+                cur = i;
+                // своё img на каждое переключение — ожидание прокси от прошлого фото не мешает
+                const n = img.cloneNode();
+                n.onload = img.onload;
+                img.replaceWith(n);
+                img = n;
+                Lightbox.loadImg(n, pics[i].img, () => cur === i && fail());
                 view.href = pics[i].url;
                 scrim.querySelectorAll('[data-pic]').forEach(x => x.classList.toggle('on', +x.dataset.pic === i));
             };
             // картинка не загрузилась в окне — обычный список без просмотра
             const modal = scrim.querySelector('.modal');
-            img.onerror = () => ((view.style.display = 'none'), modal.classList.remove('vd-pf-wide'));
             img.onload = () => ((view.style.display = ''), modal.classList.add('vd-pf-wide'));
+            const fail = () => ((view.style.display = 'none'), modal.classList.remove('vd-pf-wide'));
             scrim.querySelectorAll('[data-pic]').forEach(x =>
                 x.addEventListener('click', e => {
                     if (e.target.closest('a')) return;
@@ -15232,7 +15242,7 @@ const Lightbox = {
     // встроенный плеер сайта (YouTube, Rutube, VK, Google Диск): ссылка на его embed-страницу
     EMB: 'vdembed:',
     // страницы хостингов: картинку берём из og:image
-    PAGES: /^(?:www\.)?(prnt\.sc|prntscr\.com|ibb\.co|imgbb\.com|postimg\.cc|postimages\.org|yapx\.ru|imgur\.com|skr\.sh|gyazo\.com|iimg\.su|imgbox\.com|ibb\.co\.com|kili\.ru|1drv\.ms|onedrive\.live\.com|videovssylku\.ru|bedrive\.ru|screenapp\.io|imgfy\.ru|fotora\.ru|pixhost\.to|imagetwist\.com|freeimage\.host|imgchest\.com|lensdump\.com|pasteboard\.co|snipboard\.io|imgpile\.com|imagebam\.com|sendvid\.com|streamja\.com|plvideo\.ru|dzen\.ru|photos\.google\.com|imgbb\.ru|imgdb\.ru|youpic\.su|pic\.re|ltdfoto\.ru|radikal\.cloud|radikal\.ru|fastpic\.org|fastpic\.ru|joxi\.ru|joxi\.net|imageban\.ru|ipic\.su|funkyimg\.com|pixs\.ru|savepice\.ru|imgsh\.net|vfl\.ru|picshare\.ru|lightshot\.com|disk\.yandex\.ru|disk\.yandex\.com|yadi\.sk|cloud\.mail\.ru|photos\.app\.goo\.gl|ibb\.org|wertigo\.ru)$/i,
+    PAGES: /^(?:www\.)?(prnt\.sc|prntscr\.com|ibb\.co|imgbb\.com|postimg\.cc|postimages\.org|yapx\.ru|imgur\.com|skr\.sh|gyazo\.com|iimg\.su|imgbox\.com|ibb\.co\.com|kili\.ru|1drv\.ms|onedrive\.live\.com|videovssylku\.ru|bedrive\.ru|screenapp\.io|imgfy\.ru|fotora\.ru|pixhost\.to|imagetwist\.com|freeimage\.host|imgchest\.com|lensdump\.com|pasteboard\.co|snipboard\.io|imgpile\.com|imagebam\.com|sendvid\.com|streamja\.com|plvideo\.ru|dzen\.ru|photos\.google\.com|imgbb\.ru|imgdb\.ru|youpic\.su|pic\.re|ltdfoto\.ru|radikal\.cloud|radikal\.ru|fastpic\.org|fastpic\.ru|joxi\.ru|joxi\.net|imageban\.ru|ipic\.su|funkyimg\.com|pixs\.ru|savepice\.ru|imgsh\.net|vfl\.ru|picshare\.ru|lightshot\.com|disk\.yandex\.ru|disk\.yandex\.com|yadi\.sk|cloud\.mail\.ru|photos\.app\.goo\.gl|ibb\.org|wertigo\.ru|radikal\.host)$/i,
     // точно не фото — такие ссылки не проверяем
     NOT: /(^|\.)(vk\.com|vk\.ru|vkvideo\.ru|youtube\.com|youtu\.be|t\.me|telegram\.me|discord\.gg|twitch\.tv|tiktok\.com|ok\.ru|rutube\.ru|wikipedia\.org|blackrussia\.online|google\.com|github\.com|play\.google\.com|apps\.apple\.com)$/i,
     // ссылки в постах: обычный текст, карточки ссылок и разметка тем, где пост не в .bbWrapper
@@ -15320,6 +15330,50 @@ const Lightbox = {
         return p;
     },
 
+    // та же картинка через открытый прокси картинок wsrv.nl: если хостинг долго грузит или закрыт в стране модератора
+    proxy(src) {
+        if (!/^https?:\/\//i.test(src || '') || /wsrv\.nl/.test(src)) return '';
+        return 'https://wsrv.nl/?url=' + encodeURIComponent(src) + '&we&w=2400';
+    },
+    // loadImg: грузит картинку в img: сначала с хостинга, при ошибке или через 6 с ожидания — через прокси
+    // для окна просмотра: одно и то же img на все фото — старые ожидания не трогают новое
+    loadTo(img, src, onFail, token) {
+        let alt = false;
+        clearTimeout(this._px);
+        const via = () => {
+            const p = this.proxy(src);
+            if (alt || !p || token !== this.token) return false;
+            alt = true;
+            img.src = p;
+            return true;
+        };
+        this._px = setTimeout(() => token === this.token && !this.ready && via(), 6000);
+        img.onerror = () => {
+            if (token !== this.token) return;
+            clearTimeout(this._px);
+            if (!via()) onFail();
+        };
+        img.referrerPolicy = 'no-referrer';
+        img.src = src;
+    },
+    loadImg(img, src, onFail) {
+        let alt = false;
+        const via = () => {
+            const p = this.proxy(src);
+            if (alt || !p) return false;
+            alt = true;
+            img.src = p;
+            return true;
+        };
+        const t = setTimeout(() => !img.complete && via(), 6000);
+        img.addEventListener('load', () => clearTimeout(t));
+        img.addEventListener('error', () => {
+            clearTimeout(t);
+            if (!via() && onFail) onFail();
+        });
+        img.referrerPolicy = 'no-referrer';
+        img.src = src;
+    },
     // прямая ссылка на картинку, обещание прямой ссылки или null; fetch = false — только проверить, без запросов
     resolve(href, fetch = true) {
         let u;
@@ -15612,6 +15666,8 @@ const Lightbox = {
                 timeout: 10000,
                 onload: r => {
                     const t = String(r.responseText || '');
+                    // «страницы нет» (ibb отдаёт 404 со своим логотипом) — картинки нет
+                    if (r.status >= 400) return resolve(null);
                     // страница с видео: берём сам ролик, а не его картинку-превью
                     const v =
                         t.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)/i) ||
@@ -15637,7 +15693,7 @@ const Lightbox = {
                         t.match(/<meta[^>]+(?:name|property)=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)/i) ||
                         t.match(/<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)/i) ||
                         // файлообменник без og:image: первая картинка-файл на странице
-                        t.match(/<img[^>]+src=["']([^"']+\.(?:png|jpe?g|gif|webp)(?:\?[^"']*)?)["']/i);
+                        [...t.matchAll(/<img[^>]+src=["']([^"']+\.(?:png|jpe?g|gif|webp)(?:\?[^"']*)?)["']/gi)].find(x => !/logo|sprite|icon|avatar|banner|favicon/i.test(x[1]));
                     // сайт сразу отдал саму картинку
                     if (!m && /content-type:\s*image\//i.test(r.responseHeaders || '')) return resolve(r.finalUrl || url);
                     try {
@@ -16255,9 +16311,8 @@ const Lightbox = {
             this.fit();
             this.draw();
         };
-        this.img.onerror = () => token === this.token && this.fail(href);
-        this.img.referrerPolicy = 'no-referrer';
-        this.img.src = src;
+        this.img.onerror = null;
+        this.loadTo(this.img, src, () => token === this.token && this.fail(href), token);
         // соседние фото грузим заранее — листание без ожидания
         [this.i + 1, this.i - 1].forEach(k => {
             const u = this.urls[(k + n) % n];
@@ -16772,6 +16827,14 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.78',
+        [
+            'Проверка доказательств: удалённое фото на ibb (страница 404 с логотипом) теперь «не открывается», а не «открывается»',
+            'Если хостинг долго грузит или закрыт в твоей стране — фото подгружается через прокси картинок (wsrv.nl), и в окне проверки, и в просмотре фото',
+            'radikal.host: поддерживается; он проверяет браузер — открой ссылку один раз, дальше скрипт видит фото'
+        ]
+    ],
     [
         '1.11.77',
         [
