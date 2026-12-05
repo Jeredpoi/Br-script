@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.68
+// @version      1.11.69
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.68', // подставляет build.sh из @version
+    version: '1.11.69', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -16108,6 +16108,23 @@ h1, h2, h3, h4, h5, h6 { color: #fff !important; text-shadow: 0 0 22px color-mix
 .modal-header, .modal-footer { border-color: var(--vd-line) !important; }
 /* без размытия всплывающие меню и окна — почти сплошные, иначе сквозь них видно таблицу */
 .dropdown-menu, .modal-content, .offcanvas { background: color-mix(in srgb, var(--vd-block) 92%, #0b0c10) !important; }
+/* окна «Помощь»: текст светлый, примеры с % — отдельными плашками */
+.modal-body { color: #d6d8de !important; line-height: 1.55; }
+.modal-body strong, .modal-body b { display: inline-block; padding: 1px 8px; border-radius: 7px; font: 600 13px/1.5 ui-monospace, Consolas, monospace !important; color: var(--vd-acc) !important;
+  background: color-mix(in srgb, var(--vd-acc) 14%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vd-acc) 35%, transparent); }
+.modal-body em, .modal-body i { color: #fff !important; }
+.modal-body a { color: var(--vd-acc) !important; text-decoration-style: dotted !important; }
+.modal-body li::marker { color: var(--vd-acc); }
+.modal-title { display: flex; align-items: center; gap: 8px; }
+.btn-close { filter: invert(1) grayscale(1) brightness(1.6); opacity: .7; }
+.btn-close:hover { opacity: 1; }
+.tooltip-inner { background: #15171c !important; color: #e4e6eb !important; border: 1px solid var(--vd-line); border-radius: 9px !important; }
+/* подсказки ника под полем — тёмные, как остальное */
+.autoComplete_wrapper > ul { background: color-mix(in srgb, var(--vd-block) 96%, #0b0c10) !important; border: 1px solid var(--vd-line) !important; border-radius: 10px !important; box-shadow: 0 12px 28px rgba(0,0,0,.5) !important; }
+.autoComplete_wrapper > ul > li { background: transparent !important; color: #e4e6eb !important; }
+.autoComplete_wrapper > ul > li mark { color: var(--vd-acc) !important; background: transparent !important; font-weight: 700; }
+html body div.autoComplete_wrapper > ul > li[aria-selected="true"][aria-selected] { color: #14110a !important; }
+html body .autoComplete_wrapper > ul > li[aria-selected="true"] mark { color: inherit !important; text-decoration: underline; }
 /* панель фильтров — отдельная карточка с отступом от краёв и тенью; размер и сворачивание — как у сайта (отступ — прозрачной рамкой) */
 #log-filter-section { box-sizing: border-box !important; border: 12px solid transparent !important; background: color-mix(in srgb, var(--vd-block) 94%, #07080b) padding-box !important; background-clip: padding-box !important;
   border-radius: 30px !important;
@@ -16292,6 +16309,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.69',
+        [
+            'Сайт логов: окна «Помощь» стали читаемыми (примеры с % — светлыми плашками), подсказки ника под полем — тёмные'
+        ]
+    ],
     [
         '1.11.68',
         [
