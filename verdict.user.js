@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.69
+// @version      1.11.70
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -67,7 +67,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.69', // подставляет build.sh из @version
+    version: '1.11.70', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -16310,6 +16310,12 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.11.70',
+        [
+            'Фон-ролик YouTube работает на сайте логов в Firefox (была «Ошибка 153»)'
+        ]
+    ],
+    [
         '1.11.69',
         [
             'Сайт логов: окна «Помощь» стали читаемыми (примеры с % — светлыми плашками), подсказки ника под полем — тёмные'
@@ -17222,6 +17228,8 @@ const Theme = {
             });
             f.src = `https://www.youtube-nocookie.com/embed/${id}?${q}`;
             f.allow = 'autoplay; encrypted-media';
+            // YouTube требует адрес страницы (иначе «Ошибка 153»), а сайт логов запрещает его передавать (Referrer-Policy: same-origin) — Firefox слушается
+            f.referrerPolicy = 'strict-origin-when-cross-origin';
             f.tabIndex = -1;
             f.setAttribute('aria-hidden', 'true');
             f.style.cssText =
