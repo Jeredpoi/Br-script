@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.80
+// @version      1.11.81
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.80', // подставляет build.sh из @version
+    version: '1.11.81', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -15343,49 +15343,79 @@ const Lightbox = {
         return p;
     },
 
-    // та же картинка через открытый прокси картинок wsrv.nl: если хостинг долго грузит или закрыт в стране модератора
-    proxy(src) {
-        if (!/^https?:\/\//i.test(src || '') || /wsrv\.nl/.test(src)) return '';
-        return 'https://wsrv.nl/?url=' + encodeURIComponent(src) + '&we&w=2400';
+    // открытые прокси картинок — по очереди, если хостинг закрыт в стране модератора или долго грузит
+    PROXIES: [
+        s => 'https://wsrv.nl/?url=' + encodeURIComponent(s) + '&we&w=2400',
+        s => 'https://external-content.duckduckgo.com/iu/?u=' + encodeURIComponent(s),
+        s => 'https://images1-focus-opensocial.googleusercontent.com/gadgets/proxy?container=focus&refresh=86400&url=' + encodeURIComponent(s),
+        s => (/[?#]/.test(s) ? '' : 'https://i0.wp.com/' + s.replace(/^https?:\/\//i, ''))
+    ],
+    proxies(src) {
+        if (!/^https?:\/\//i.test(src || '') || /wsrv\.nl|duckduckgo\.com\/iu|gadgets\/proxy|i0\.wp\.com/.test(src)) return [];
+        return this.PROXIES.map(f => f(src)).filter(Boolean);
     },
-    // loadImg: грузит картинку в img: сначала с хостинга, при ошибке или через 6 с ожидания — через прокси
-    // для окна просмотра: одно и то же img на все фото — старые ожидания не трогают новое
-    loadTo(img, src, onFail, token) {
-        let alt = false;
-        clearTimeout(this._px);
-        const via = () => {
-            const p = this.proxy(src);
-            if (alt || !p || token !== this.token) return false;
-            alt = true;
-            img.src = p;
-            return true;
+    proxy(src) {
+        return this.proxies(src)[0] || '';
+    },
+    // грузит картинку в img: хостинг → через 4 с (или сразу при ошибке) прокси по очереди;
+    // o.alive() — ещё нужна ли эта загрузка; o.step(i, n) — перешли на прокси i из n; o.slow() — последний вариант грузится долго
+    chain(img, src, o = {}) {
+        const alive = o.alive || (() => true);
+        const list = [src, ...this.proxies(src)];
+        let i = 0,
+            t = 0,
+            done = false;
+        const next = () => {
+            clearTimeout(t);
+            if (done || !alive()) return;
+            if (++i >= list.length) {
+                done = true;
+                return o.fail && o.fail();
+            }
+            if (o.step) o.step(i, list.length - 1);
+            go();
         };
-        this._px = setTimeout(() => token === this.token && !this.ready && via(), 6000);
-        img.onerror = () => {
-            if (token !== this.token) return;
-            clearTimeout(this._px);
-            if (!via()) onFail();
+        const go = () => {
+            img.src = list[i];
+            // последний вариант не обрываем: пусть грузится, а человеку предлагаем открыть фото на сайте
+            t = i < list.length - 1 ? setTimeout(next, i ? 6000 : 4000) : setTimeout(() => !done && alive() && o.slow && o.slow(), 6000);
         };
+        img.addEventListener(
+            'load',
+            () => {
+                done = true;
+                clearTimeout(t);
+            },
+            { once: true }
+        );
+        img.onerror = () => alive() && next();
         img.referrerPolicy = 'no-referrer';
-        img.src = src;
+        go();
+    },
+    // окно просмотра: одно и то же img на все фото — старые ожидания не трогают новое
+    loadTo(img, src, onFail, token, href) {
+        const msg = this.$('.msg');
+        const alive = () => token === this.token && !this.ready;
+        const note = (t, btn) => {
+            msg.style.display = '';
+            msg.innerHTML = '<div class="spin"></div><div style="margin-top:12px;font-size:13px;opacity:.85">' + t + '</div>';
+            if (btn) {
+                const b = document.createElement('button');
+                b.textContent = 'Открыть фото';
+                b.style.marginTop = '12px';
+                b.onclick = () => window.open(href || src, '_blank', 'noopener');
+                msg.appendChild(b);
+            }
+        };
+        this.chain(img, src, {
+            alive,
+            fail: () => token === this.token && onFail(),
+            step: (i, n) => note(`Хостинг не отвечает — гружу через прокси (${i}/${n})`, i > 1),
+            slow: () => note('Фото грузится слишком долго', true)
+        });
     },
     loadImg(img, src, onFail) {
-        let alt = false;
-        const via = () => {
-            const p = this.proxy(src);
-            if (alt || !p) return false;
-            alt = true;
-            img.src = p;
-            return true;
-        };
-        const t = setTimeout(() => !img.complete && via(), 6000);
-        img.addEventListener('load', () => clearTimeout(t));
-        img.addEventListener('error', () => {
-            clearTimeout(t);
-            if (!via() && onFail) onFail();
-        });
-        img.referrerPolicy = 'no-referrer';
-        img.src = src;
+        this.chain(img, src, { fail: onFail, alive: () => img.isConnected });
     },
     // прямая ссылка на картинку, обещание прямой ссылки или null; fetch = false — только проверить, без запросов
     resolve(href, fetch = true) {
@@ -15671,13 +15701,26 @@ const Lightbox = {
     },
     fromPage(url) {
         if (this.cache.has(url)) return this.cache.get(url);
+        // страница хостинга напрямую; не открылась (закрыт в стране, не отвечает) — через открытые прокси страниц
+        const via = [
+            u => u,
+            u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+            u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u),
+            u => 'https://corsproxy.io/?url=' + encodeURIComponent(u)
+        ];
         const p = new Promise(resolve => {
             if (typeof GM_xmlhttpRequest !== 'function') return resolve(null);
-            GM_xmlhttpRequest({
+            let k = 0;
+            const next = () => (++k < via.length ? get() : resolve(null));
+            const get = () =>
+                GM_xmlhttpRequest({
                 method: 'GET',
-                url,
-                timeout: 10000,
-                onload: r => {
+                url: via[k](url),
+                timeout: k ? 9000 : 6000,
+                onload: r0 => {
+                    // через прокси адреса считаем от исходной страницы
+                    const r = k ? { status: r0.status, responseText: r0.responseText, responseHeaders: r0.responseHeaders, finalUrl: url } : r0;
+                    if (k && (r.status >= 500 || r.status === 403 || r.status === 429)) return next();
                     const t = String(r.responseText || '');
                     // «страницы нет» (ibb отдаёт 404 со своим логотипом) — картинки нет
                     if (r.status >= 400) return resolve(null);
@@ -15715,9 +15758,10 @@ const Lightbox = {
                         resolve(null);
                     }
                 },
-                onerror: () => resolve(null),
-                ontimeout: () => resolve(null)
+                onerror: next,
+                ontimeout: next
             });
+            get();
         });
         this.cache.set(url, p);
         return p;
@@ -16325,7 +16369,7 @@ const Lightbox = {
             this.draw();
         };
         this.img.onerror = null;
-        this.loadTo(this.img, src, () => token === this.token && this.fail(href), token);
+        this.loadTo(this.img, src, () => token === this.token && this.fail(href), token, href);
         // соседние фото грузим заранее — листание без ожидания
         [this.i + 1, this.i - 1].forEach(k => {
             const u = this.urls[(k + n) % n];
@@ -16414,7 +16458,7 @@ const Lightbox = {
         msg.style.display = '';
         msg.innerHTML = 'Не удалось показать фото.<br><br>';
         const b = document.createElement('button');
-        b.textContent = 'Открыть в новой вкладке';
+        b.textContent = 'Открыть фото';
         b.onclick = () => window.open(href, '_blank', 'noopener');
         msg.appendChild(b);
     },
@@ -16840,6 +16884,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.81',
+        [
+            'Просмотр фото: если хостинг не ответил за 4 секунды — фото грузится через прокси (их теперь несколько, по очереди), об этом видно подпись',
+            'Долго грузится — кнопка «Открыть фото»; страницы хостингов (ibb, postimg и др.) тоже открываются через прокси, если сайт закрыт в стране'
+        ]
+    ],
     [
         '1.11.80',
         [
