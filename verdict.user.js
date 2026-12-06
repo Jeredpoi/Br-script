@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.84
+// @version      1.11.85
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.84', // подставляет build.sh из @version
+    version: '1.11.85', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -16657,6 +16657,13 @@ const Lightbox = {
                     const r = k ? { status: r0.status, responseText: r0.responseText, responseHeaders: r0.responseHeaders, finalUrl: url } : r0;
                     if (k && (r.status >= 500 || r.status === 403 || r.status === 429)) return next();
                     const t = String(r.responseText || '');
+                    // сайт проверяет браузер (radikal.host и др.) — фото покажем, когда человек один раз откроет ссылку сам
+                    if (/проверяем браузер|just a moment|checking your browser|cf-challenge|включите javascript и cookie/i.test(t.slice(0, 4000))) {
+                        this.checks.add(url);
+                        this.cache.delete(url);
+                        return resolve(null);
+                    }
+                    this.checks.delete(url);
                     // «страницы нет» (ibb отдаёт 404 со своим логотипом) — картинки нет
                     if (r.status >= 400) return resolve(null);
                     // страница с видео: берём сам ролик, а не его картинку-превью
@@ -17290,6 +17297,7 @@ const Lightbox = {
         const src = (el && el.dataset.vdImg) || (await this.resolve(href)) || (await this.probe(this.real(href)));
         if (token !== this.token || !this.img) return;
         this.unvideo();
+        if (!src && this.checks.has(href)) return this.checkPage(href, token);
         if (!src) return this.fail(href);
         if (src.startsWith(this.VID)) return this.video(src.slice(this.VID.length), href, token);
         if (src.startsWith(this.EMB)) return this.player(src.slice(this.EMB.length), href, token);
@@ -17387,6 +17395,29 @@ const Lightbox = {
         }
         this.vid.remove();
         this.vid = null;
+    },
+    checks: new Set(),
+    // хостинг просит пройти проверку браузера: открыть ссылку, а по возвращении на вкладку — загрузить снова
+    checkPage(href, token) {
+        const msg = this.$('.msg');
+        msg.style.display = '';
+        msg.innerHTML = 'Сайт проверяет браузер.<br>Открой ссылку один раз — потом фото будет видно здесь.<br><br>';
+        const b = document.createElement('button');
+        b.textContent = 'Открыть ссылку';
+        b.onclick = () => {
+            window.open(href, '_blank', 'noopener');
+            const back = () => {
+                if (document.hidden) return;
+                document.removeEventListener('visibilitychange', back);
+                window.removeEventListener('focus', back);
+                if (token === this.token && this.img) this.show();
+            };
+            setTimeout(() => {
+                document.addEventListener('visibilitychange', back);
+                window.addEventListener('focus', back);
+            }, 500);
+        };
+        msg.appendChild(b);
     },
     fail(href) {
         const msg = this.$('.msg');
@@ -17819,6 +17850,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.85',
+        ['Просмотр фото с radikal.host и других сайтов с проверкой браузера: кнопка «Открыть ссылку», после возврата на вкладку фото загружается само']
+    ],
     [
         '1.11.84',
         ['Правила: пункты без номера (терминология и др.) в панели справа больше не сжимаются в узкий столбик']
