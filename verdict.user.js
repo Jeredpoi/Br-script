@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.83
+// @version      1.11.84
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.83', // подставляет build.sh из @version
+    version: '1.11.84', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -2703,6 +2703,7 @@ const RULES_CSS = `
   .rv-it { grid-template-columns: 42px minmax(0, 1fr); gap: 3px 9px; padding: 10px 34px 11px 6px; margin: 0 -6px; }
   .rv-n { width: 42px; font-size: 12px; }
   .rv-t { font-size: 13.5px; }
+  .rv-it.nonum { grid-template-columns: minmax(0, 1fr); }
 }
   .rv.dock .rv-top { padding: 12px 12px 10px; gap: 8px; }
   .rv.dock .rv-row.r2 { flex-direction: column; align-items: stretch; }
@@ -2715,6 +2716,7 @@ const RULES_CSS = `
   .rv.dock .rv-it { grid-template-columns: 42px minmax(0, 1fr); gap: 3px 9px; padding: 10px 34px 11px 6px; margin: 0 -6px; }
   .rv.dock .rv-n { width: 42px; font-size: 12px; }
   .rv.dock .rv-t { font-size: 13.5px; }
+  .rv.dock .rv-it.nonum { grid-template-columns: minmax(0, 1fr); }
 .rv-dock { position: fixed; z-index: 2147482990; top: 8px; right: 6px; bottom: 8px; pointer-events: none; }
 .rv.dock { width: 100%; height: 100%; border-radius: 14px; pointer-events: auto; animation: rv-in .3s var(--ease); box-shadow: var(--sh), 0 0 0 1px var(--line); }
 .rv-dock.out .rv.dock { animation: rv-out .2s ease forwards; }
@@ -17817,6 +17819,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.84',
+        ['Правила: пункты без номера (терминология и др.) в панели справа больше не сжимаются в узкий столбик']
+    ],
     [
         '1.11.83',
         [
