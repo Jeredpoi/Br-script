@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.85
+// @version      1.11.86
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.85', // подставляет build.sh из @version
+    version: '1.11.86', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -2727,6 +2727,8 @@ const RULES_CSS = `
 .rv-hint button { height: 22px; padding: 0 9px; border-radius: 7px; font: 700 12.5px/22px ui-monospace, "SF Mono", Consolas, monospace; color: var(--acc); background: var(--acc-a); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent); transition: background .15s, transform .15s; }
 .rv-hint button:hover { background: color-mix(in srgb, var(--acc) 28%, transparent); transform: translateY(-1px); }
 .rv-it.flash { animation: rv-flash 1.8s ease-out; }
+.rv-it.fit { background: color-mix(in srgb, var(--acc) 9%, transparent); box-shadow: inset 3px 0 0 var(--acc), 0 0 0 1px color-mix(in srgb, var(--acc) 22%, transparent); }
+.rv-it.fit .rv-n { color: #fff; background: var(--acc); }
 @keyframes rv-flash { 0%, 35% { background: color-mix(in srgb, var(--acc) 30%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 1px transparent; } }
 @media (max-width: 760px) { .rv-hint { padding: 7px 12px; } }
 .rv.dock .rv-hint { padding: 7px 12px; }
@@ -2810,7 +2812,8 @@ const RulesView = {
                 this._shown.push(i);
                 const idx = this._shown.length - 1;
                 const text = i.n ? this.hl(i.text, terms) : `${i.title ? `<b>${this.hl(i.title, terms)}</b> ` : ''}${this.hl(i.text, terms)}`;
-                html += `<div class="rv-it ${i.n ? '' : 'nonum'}"${i.n ? ` data-n="${i.n}"` : ''}>${i.n ? `<span class="rv-n">${this.hl(i.n, terms)}</span>` : ''}<div class="rv-main"><div class="rv-t">${text}</div>${i.pun ? `<div class="rv-pun">${this.chips(i.pun, terms)}</div>` : ''}${
+                const fit = i.n && this.kind === 'general' && this.hint && this.hint.nums.includes(i.n) ? ' fit' : '';
+                html += `<div class="rv-it ${i.n ? '' : 'nonum'}${fit}"${i.n ? ` data-n="${i.n}"` : ''}>${i.n ? `<span class="rv-n">${this.hl(i.n, terms)}</span>` : ''}<div class="rv-main"><div class="rv-t">${text}</div>${i.pun ? `<div class="rv-pun">${this.chips(i.pun, terms)}</div>` : ''}${
                     i.notes && i.notes.length ? `<div class="rv-notes">${i.notes.map(n => this.note(n, terms)).join('')}</div>` : ''
                 }</div><button class="rv-cp" data-c="${idx}" title="Копировать пункт">${icon('copy', 13)}</button></div>`;
             });
@@ -2930,7 +2933,9 @@ const RulesView = {
     dockWidth() {
         if (window.matchMedia && matchMedia('(max-width: 760px)').matches) return 0;
         const w = Math.min(560, this.room() - 12);
-        return w >= 340 ? w : 0;
+        if (w >= 340) return w;
+        // места справа мало (форум на всю ширину, масштаб, боковая панель браузера) — панель ложится поверх края форума
+        return Math.round(Math.min(460, Math.max(360, document.documentElement.clientWidth * 0.32)));
     },
     toggle(kind, opts) {
         if (this.cur && this.cur.isConnected) return this.close();
@@ -17850,6 +17855,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.86',
+        [
+            'Правила на ПК всегда выезжают панелью справа — если места мало, ложатся поверх края форума',
+            'Пункты правил по теме жалобы подсвечены прямо в списке'
+        ]
+    ],
     [
         '1.11.85',
         ['Просмотр фото с radikal.host и других сайтов с проверкой браузера: кнопка «Открыть ссылку», после возврата на вкладку фото загружается само']
