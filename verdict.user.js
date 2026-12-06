@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.82
+// @version      1.11.83
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.82', // подставляет build.sh из @version
+    version: '1.11.83', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -2704,6 +2704,30 @@ const RULES_CSS = `
   .rv-n { width: 42px; font-size: 12px; }
   .rv-t { font-size: 13.5px; }
 }
+  .rv.dock .rv-top { padding: 12px 12px 10px; gap: 8px; }
+  .rv.dock .rv-row.r2 { flex-direction: column; align-items: stretch; }
+  .rv.dock .rv-find { width: auto; }
+  .rv.dock .rv-body { flex-direction: column; }
+  .rv.dock .rv-toc { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); gap: 4px; }
+  .rv.dock .rv-toc button { flex: none; white-space: nowrap; padding: 6px 11px; background: rgba(255,255,255,.04); }
+  .rv.dock .rv-scroll { padding: 0 8px 20px 12px; }
+  .rv.dock .rv-sec h3 { margin: 0 -8px 0 -12px; padding: 12px 12px 6px; }
+  .rv.dock .rv-it { grid-template-columns: 42px minmax(0, 1fr); gap: 3px 9px; padding: 10px 34px 11px 6px; margin: 0 -6px; }
+  .rv.dock .rv-n { width: 42px; font-size: 12px; }
+  .rv.dock .rv-t { font-size: 13.5px; }
+.rv-dock { position: fixed; z-index: 2147482990; top: 8px; right: 6px; bottom: 8px; pointer-events: none; }
+.rv.dock { width: 100%; height: 100%; border-radius: 14px; pointer-events: auto; animation: rv-in .3s var(--ease); box-shadow: var(--sh), 0 0 0 1px var(--line); }
+.rv-dock.out .rv.dock { animation: rv-out .2s ease forwards; }
+@keyframes rv-in { from { opacity: 0; transform: translateX(46px); } }
+@keyframes rv-out { to { opacity: 0; transform: translateX(46px); } }
+.rv-hint { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 18px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 650; color: var(--tx-3); }
+.rv-hint[hidden] { display: none; }
+.rv-hint button { height: 22px; padding: 0 9px; border-radius: 7px; font: 700 12.5px/22px ui-monospace, "SF Mono", Consolas, monospace; color: var(--acc); background: var(--acc-a); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent); transition: background .15s, transform .15s; }
+.rv-hint button:hover { background: color-mix(in srgb, var(--acc) 28%, transparent); transform: translateY(-1px); }
+.rv-it.flash { animation: rv-flash 1.8s ease-out; }
+@keyframes rv-flash { 0%, 35% { background: color-mix(in srgb, var(--acc) 30%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--acc) 55%, transparent); } 100% { background: transparent; box-shadow: 0 0 0 1px transparent; } }
+@media (max-width: 760px) { .rv-hint { padding: 7px 12px; } }
+.rv.dock .rv-hint { padding: 7px 12px; }
 `;
 const RulesView = {
     TABS: [
@@ -2767,7 +2791,7 @@ const RulesView = {
             .split(/\s+/)
             .every(w => hay.includes(w));
     },
-    render() {
+    render(scroll) {
         const set = RULES[this.kind],
             q = this.q.trim(),
             num = this.normNum(q);
@@ -2784,7 +2808,7 @@ const RulesView = {
                 this._shown.push(i);
                 const idx = this._shown.length - 1;
                 const text = i.n ? this.hl(i.text, terms) : `${i.title ? `<b>${this.hl(i.title, terms)}</b> ` : ''}${this.hl(i.text, terms)}`;
-                html += `<div class="rv-it ${i.n ? '' : 'nonum'}">${i.n ? `<span class="rv-n">${this.hl(i.n, terms)}</span>` : ''}<div class="rv-main"><div class="rv-t">${text}</div>${i.pun ? `<div class="rv-pun">${this.chips(i.pun, terms)}</div>` : ''}${
+                html += `<div class="rv-it ${i.n ? '' : 'nonum'}"${i.n ? ` data-n="${i.n}"` : ''}>${i.n ? `<span class="rv-n">${this.hl(i.n, terms)}</span>` : ''}<div class="rv-main"><div class="rv-t">${text}</div>${i.pun ? `<div class="rv-pun">${this.chips(i.pun, terms)}</div>` : ''}${
                     i.notes && i.notes.length ? `<div class="rv-notes">${i.notes.map(n => this.note(n, terms)).join('')}</div>` : ''
                 }</div><button class="rv-cp" data-c="${idx}" title="Копировать пункт">${icon('copy', 13)}</button></div>`;
             });
@@ -2794,7 +2818,8 @@ const RulesView = {
         r.querySelector('.rv-scroll').innerHTML = html || `<div class="rv-none">Ничего не найдено</div>`;
         r.querySelector('.rv-toc').innerHTML = toc;
         r.querySelector('.rv-toc').hidden = set.sections.filter(s => s.items.some(i => this.fits(i, q, num))).length < 2;
-        r.querySelector('.rv-scroll').scrollTop = 0;
+        this.scrollTo(scroll || 0);
+        this.hintBar();
         r.querySelectorAll('.rv-tab').forEach(b => b.classList.toggle('on', b.dataset.k === this.kind));
         const tabs = r.querySelector('.rv-tabs'),
             tab = r.querySelector('.rv-tab.on');
@@ -2835,19 +2860,125 @@ const RulesView = {
             return ok;
         }
     },
-    open(kind, query) {
-        kind = this.kindOf(kind) || 'general';
+    // --- память и подсказка пункта ---
+    _mem: null,
+    mem() {
+        if (!this._mem) {
+            const m = Store.get('rulesMem', null);
+            this._mem = m && typeof m === 'object' ? m : {};
+            this._mem.sets = this._mem.sets && typeof this._mem.sets === 'object' ? this._mem.sets : {};
+            this._mem.last = this._mem.last && typeof this._mem.last === 'object' ? this._mem.last : {};
+            this._mem.seen = Array.isArray(this._mem.seen) ? this._mem.seen : [];
+        }
+        return this._mem;
+    },
+    save() {
+        if (!this.cur || !this.cur.isConnected) return;
+        const m = this.mem();
+        this.q = this.root.querySelector('.rv-find input').value;
+        m.sets[this.kind] = { scroll: Math.round(this.root.querySelector('.rv-scroll').scrollTop), q: this.q };
+        m.last[this.origin] = this.kind;
+        safe(() => Store.set('rulesMem', m));
+    },
+    has(num) {
+        return RULES.general.sections.some(s => s.items.some(i => i.n === num));
+    },
+    scrollTo(top) {
+        const sc = this.root.querySelector('.rv-scroll');
+        sc.style.scrollBehavior = 'auto';
+        sc.scrollTop = top;
+        sc.style.scrollBehavior = '';
+    },
+    // строка «Подходит: 3.04» — только в общих правилах и только если подсказка есть
+    hintBar() {
+        const h = this.root.querySelector('.rv-hint'),
+            nums = this.hint && this.kind === 'general' ? this.hint.nums : [];
+        h.hidden = !nums.length;
+        h.innerHTML = nums.length ? `<span>Подходит:</span>${nums.map(n => `<button data-n="${n}" title="Перейти к пункту ${n}">${n}</button>`).join('')}` : '';
+    },
+    // к пункту: плавная прокрутка и вспышка акцентом
+    goto(num, instant) {
+        const r = this.root;
+        if (!r.querySelector(`.rv-it[data-n="${num}"]`)) {
+            this.q = '';
+            r.querySelector('.rv-find input').value = '';
+            this.render();
+        }
+        const el = r.querySelector(`.rv-it[data-n="${num}"]`);
+        if (!el) return;
+        const sc = r.querySelector('.rv-scroll'),
+            h3 = el.closest('.rv-sec').querySelector('h3');
+        const top = sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - (h3 ? h3.offsetHeight : 0) - 8;
+        if (instant) this.scrollTo(Math.max(0, top));
+        else sc.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        el.classList.remove('flash');
+        void el.offsetWidth;
+        el.classList.add('flash');
+        setTimeout(() => el.classList.remove('flash'), 1900);
+    },
+    // сколько места справа от основного блока форума
+    room() {
+        const c = document.querySelector('.p-body-inner') || document.querySelector('.p-pageWrapper');
+        if (!c) return 0;
+        const rc = c.getBoundingClientRect();
+        if (!rc.width) return 0;
+        return Math.floor(document.documentElement.clientWidth - rc.right);
+    },
+    // боковая панель: свободное место справа от контента не меньше ~350 (с отступами 6 px), на телефоне — как раньше
+    dockWidth() {
+        if (window.matchMedia && matchMedia('(max-width: 760px)').matches) return 0;
+        const w = Math.min(560, this.room() - 12);
+        return w >= 340 ? w : 0;
+    },
+    toggle(kind, opts) {
+        if (this.cur && this.cur.isConnected) return this.close();
+        this.open(kind, '', opts);
+    },
+    close() {
+        const el = this.cur;
+        if (!el || !el.isConnected) return;
+        this.save();
+        document.removeEventListener('keydown', this._onKey, true);
+        window.removeEventListener('resize', this._onResize);
+        this.cur = null;
+        if (el.classList.contains('rv-dock')) {
+            el.classList.add('out');
+            setTimeout(() => el.remove(), 200);
+        } else el.remove();
+    },
+    open(kind, query, opts) {
+        const origin = this.kindOf(kind) || 'general';
+        if (opts && 'hint' in opts) this.hint = opts.hint && opts.hint.nums.length ? opts.hint : null;
         if (this.cur && this.cur.isConnected) {
-            this.kind = kind;
+            this.save();
+            this.origin = origin;
+            this.kind = origin;
             this.q = query || '';
             this.root.querySelector('.rv-find input').value = this.q;
             this.render();
             return;
         }
-        this.kind = kind;
-        this.q = query || '';
-        const scrim = Layer.add(
-            U.h(`<div class="scrim"><style>${RULES_CSS}</style><div class="modal rv">
+        const m = this.mem();
+        this.origin = origin;
+        this.kind = RULES[m.last[origin]] ? m.last[origin] : origin;
+        const st = m.sets[this.kind] || {};
+        this.q = query != null && query !== '' ? query : st.q || '';
+        // подсказка при первом открытии в этой теме уступает памяти
+        const first = this.hint && !m.seen.includes(this.hint.key);
+        if (first) {
+            this.kind = 'general';
+            this.q = '';
+        }
+        this.mount(first ? null : (m.sets[this.kind] || {}).scroll || 0);
+        if (first) {
+            m.seen = m.seen.concat(this.hint.key).slice(-60);
+            safe(() => Store.set('rulesMem', m));
+            setTimeout(() => this.cur && this.goto(this.hint.nums[0], true), 350);
+        }
+    },
+    mount(scroll) {
+        const dock = this.dockWidth();
+        const body = `<div class="modal rv${dock ? ' dock' : ''}">
             <div class="rv-top">
               <div class="rv-row"><span class="vic" style="--c:var(--acc);width:34px;height:34px;border-radius:10px">${icon('book', 16)}</span>
                 <div style="min-width:0"><div class="m-title"></div><div class="m-sub"></div></div>
@@ -2855,29 +2986,60 @@ const RulesView = {
               <div class="rv-row r2"><div class="rv-tabs">${this.TABS.map(([k, t]) => `<button class="rv-tab" data-k="${k}">${t}</button>`).join('')}</div>
                 <label class="rv-find">${icon('search', 14)}<input type="text" placeholder="Номер или слово: 2.04, DM, чат" autocomplete="off" spellcheck="false" value="${U.esc(this.q)}"></label></div>
             </div>
-            <div class="rv-body"><nav class="rv-toc"></nav><div class="rv-scroll"></div></div></div></div>`)
+            <div class="rv-hint" hidden></div>
+            <div class="rv-body"><nav class="rv-toc"></nav><div class="rv-scroll"></div></div></div>`;
+        const scrim = Layer.add(
+            U.h(dock ? `<div class="rv-dock" style="width:${dock}px"><style>${RULES_CSS}</style>${body}</div>` : `<div class="scrim"><style>${RULES_CSS}</style>${body}</div>`)
         );
         this.cur = scrim;
         this.root = scrim;
-        const close = () => {
-            document.removeEventListener('keydown', onKey, true);
-            scrim.remove();
-        };
         const onKey = e => {
             if (e.key !== 'Escape') return;
+            // поверх лежит другое окно — Esc закрывает его, а не правила
+            if (dock && (Picker.cur || Layer.el().querySelector('.scrim'))) return;
             e.preventDefault();
             e.stopPropagation();
-            close();
+            this.close();
         };
+        this._onKey = onKey;
         document.addEventListener('keydown', onKey, true);
-        scrim.querySelector('[data-a="x"]').onclick = close;
-        scrim.addEventListener('mousedown', e => e.target === scrim && close());
+        // пересчёт места при изменении размера окна
+        let rt = 0;
+        this._onResize = () => {
+            clearTimeout(rt);
+            rt = setTimeout(() => {
+                if (!this.cur || !this.cur.isConnected) return;
+                const w = this.dockWidth();
+                if (!!w === this.cur.classList.contains('rv-dock')) {
+                    if (w) this.cur.style.width = w + 'px';
+                    return;
+                }
+                // модалка ↔ боковая панель: перестраиваем, место в списке то же
+                this.save();
+                const top = this.root.querySelector('.rv-scroll').scrollTop;
+                document.removeEventListener('keydown', onKey, true);
+                window.removeEventListener('resize', this._onResize);
+                scrim.remove();
+                this.mount(top);
+            }, 120);
+        };
+        window.addEventListener('resize', this._onResize);
+        scrim.querySelector('[data-a="x"]').onclick = () => this.close();
+        if (!dock) scrim.addEventListener('mousedown', e => e.target === scrim && this.close());
         scrim.querySelectorAll('.rv-tab').forEach(b =>
             b.addEventListener('click', () => {
+                this.save();
                 this.kind = b.dataset.k;
-                this.render();
+                const st = this.mem().sets[this.kind] || {};
+                this.q = st.q || '';
+                scrim.querySelector('.rv-find input').value = this.q;
+                this.render(st.scroll || 0);
             })
         );
+        scrim.querySelector('.rv-hint').addEventListener('click', e => {
+            const b = e.target.closest('button[data-n]');
+            if (b) this.goto(b.dataset.n);
+        });
         const inp = scrim.querySelector('.rv-find input');
         let raf = 0;
         inp.addEventListener('input', () => {
@@ -2888,12 +3050,15 @@ const RulesView = {
             });
         });
         const sc = scrim.querySelector('.rv-scroll');
-        let spy = 0;
+        let spy = 0,
+            sv = 0;
         sc.addEventListener(
             'scroll',
             () => {
                 cancelAnimationFrame(spy);
                 spy = requestAnimationFrame(() => this.spy());
+                clearTimeout(sv);
+                sv = setTimeout(() => this.save(), 400);
             },
             { passive: true }
         );
@@ -2913,8 +3078,8 @@ const RulesView = {
                 b.innerHTML = icon('copy', 13);
             }, 1500);
         });
-        this.render();
-        if (window.matchMedia && matchMedia('(hover: hover)').matches) inp.focus();
+        this.render(scroll || 0);
+        if (!dock && window.matchMedia && matchMedia('(hover: hover)').matches) inp.focus();
     }
 };
 
@@ -10396,12 +10561,24 @@ class ReplyBar {
         on('settings', () => SettingsUI.open());
         on('idea', () => SettingsUI.open('contact'));
         on('report', () => Reports.open(this.form, undefined, this));
-        on('rules', () => RulesView.open(this.rulesKind()));
+        on('rules', () => RulesView.toggle(this.rulesKind(), { hint: this.rulesHint() }));
     }
     // какие правила открывать: по виду темы — биография, RP-ситуация, организация или жалоба (общие)
     rulesKind() {
         const kinds = (this.packOverride ? this.packs() : this.foundPacks()).map(p => p.kind);
         return RulesView.kindOf(this.checkKind) || (kinds.includes('complaint') ? 'general' : '');
+    }
+    // номера пунктов из шаблонов, которые «Похоже» предлагает к этой жалобе (до 3), только существующие в правилах
+    rulesHint() {
+        if (this.rulesKind() !== 'general' || !Settings.get().hints || !this.analysis) return null;
+        const nums = [];
+        this.fits()
+            .slice(0, 3)
+            .forEach(e => {
+                const m = (e.item.text || '').match(/пункт[а-я]*\s+([\d.,\sи]+)/i);
+                ((m && m[1].match(/\d\.\d{2}/g)) || []).forEach(n => RulesView.has(n) && !nums.includes(n) && nums.push(n));
+            });
+        return nums.length ? { nums: nums.slice(0, 3), key: Page.threadBase() || location.pathname } : null;
     }
     renderHints() {
         const row = this.root.querySelector('.hints-row');
@@ -17640,6 +17817,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.83',
+        [
+            'Правила открываются панелью справа, если там есть свободное место, — жалобу и правила видно одновременно',
+            'Правила запоминают место и поиск; в жалобе сверху «Подходит:» — пункты по подсказке «Похоже», при первом открытии сразу к нему'
+        ]
+    ],
     [
         '1.11.82',
         [
