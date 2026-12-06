@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.79
+// @version      1.11.80
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -15,6 +15,7 @@
 // @connect      speller.yandex.net
 // @connect      unsplash.com
 // @connect      images.unsplash.com
+// @connect      201-10-74-8.sslip.io
 // @connect      script.google.com
 // @connect      script.googleusercontent.com
 // @connect      raw.githubusercontent.com
@@ -67,12 +68,14 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.79', // подставляет build.sh из @version
+    version: '1.11.80', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
     // mail: адрес почты разработчика (Google Apps Script из server/), telegram и vk для ссылок во вкладке «Связь»
     dev: {
+        // srv: сервер владельца (тот же формат, что у Apps Script) — основной путь; mail (Google) — запасной
+        srv: 'https://201-10-74-8.sslip.io/api/mail',
         mail: 'https://script.google.com/macros/s/AKfycbytX0c4kEDYpUj_6-gMYPcuMeTQr79idfeeR0RTe3jd0StcKkJ-DGAaPppysbUx7aLmUA/exec',
         telegram: '',
         vk: ''
@@ -14313,6 +14316,16 @@ const Mail = {
         return (async () => {
             if (!this.url()) throw new Error('Почта разработчика не настроена');
             if (typeof GM_xmlhttpRequest !== 'function') throw new Error('Менеджер скриптов не даёт отправлять запросы');
+            // сначала свой сервер; нет связи / не JSON / 5xx — идём прежним путём через Google
+            if (!withCookies && BRAND.dev.srv && Date.now() - (this._srvDown || 0) > 60e3) {
+                const s = await req({ method: 'POST', url: BRAND.dev.srv, anonymous: true, timeout: 12000, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, data: JSON.stringify(body) });
+                const sj = s.err || s.r.status >= 500 ? null : json(s.r.responseText);
+                if (sj && typeof sj === 'object') {
+                    if (sj.error) throw new Error(sj.error);
+                    return sj;
+                }
+                this._srvDown = Date.now();
+            }
             const a = await req({
                 method: 'POST',
                 url: this.url(),
@@ -16827,6 +16840,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.80',
+        [
+            'Обращения и статистика идут на сервер разработчика — быстрее; если он недоступен, всё уходит прежним путём'
+        ]
+    ],
     [
         '1.11.79',
         [
