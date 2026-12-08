@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.88
+// @version      1.11.89
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.88', // подставляет build.sh из @version
+    version: '1.11.89', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -576,6 +576,7 @@ const ICONS = {
     bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
     image: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5"/>',
     dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/>',
+    crop: '<path d="M7 3v14h14M3 7h14v14"/>',
     trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
     download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/>',
@@ -5624,8 +5625,11 @@ const Wallpaper = {
             } catch {
                 /* мало места */
             }
-        // большие фоны весят мегабайты, держим последние 24
-        while (this._cache.size > 24) this._cache.delete(this._cache.keys().next().value);
+        // большие фоны весят мегабайты — держим последние 4; превью в настройках (~15 КБ) — до 200, чтобы вкладка «Фон» открывалась без перерисовки
+        const ks = [...this._cache.keys()],
+            big = ks.filter(k => +k.split(':').pop().split('x')[0] >= 1200),
+            small = ks.filter(k => !big.includes(k));
+        big.slice(0, -4).concat(small.slice(0, -200)).forEach(k => this._cache.delete(k));
         return url;
     },
 
@@ -13817,9 +13821,10 @@ const SettingsUI = {
                 `<div class="wall ${isCur ? 'on' : ''}" role="button"><div class="act"><button title="Другой вариант">${icon('dice', 14)}</button></div><div class="nm"><span>${G.name}</span><span class="muted">#${seed}</span></div></div>`
             );
             grid.appendChild(card);
+            // по одному в очереди: вкладка открывается сразу, превью дорисовываются следом
             const paint = sd =>
-                requestAnimationFrame(() => {
-                    card.style.backgroundImage = `url(${Wallpaper.render(key, sd, 320, 180)})`;
+                this.genThumb(key, sd, card).then(u => {
+                    if (u) card.style.backgroundImage = `url(${u})`;
                 });
             paint(seed);
             card.onclick = e => {
@@ -13882,10 +13887,14 @@ const SettingsUI = {
         photos.forEach(p => {
             const on = t.wall.kind === 'photo' && t.wall.id === p.id;
             const c = U.h(
-                `<div class="wall ${on ? 'on' : ''}" role="button">${p.scene ? `<span class="tagc">${icon('spark', 10).replace('class="vi"', 'class="vi" style="display:inline;vertical-align:-1px"')} живой</span>` : ''}<div class="act"><button title="Удалить">${icon('trash', 13)}</button></div><div class="nm"><span>${U.esc(p.name || 'Фото')}</span></div></div>`
+                `<div class="wall ${on ? 'on' : ''}" role="button">${p.scene ? `<span class="tagc">${icon('spark', 10).replace('class="vi"', 'class="vi" style="display:inline;vertical-align:-1px"')} живой</span>` : ''}<div class="act">${/^data:image/.test(p.src) && !p.scene ? `<button title="Выбрать область" data-a="crop">${icon('crop', 13)}</button>` : ''}<button title="Удалить">${icon('trash', 13)}</button></div><div class="nm"><span>${U.esc(p.name || 'Фото')}</span></div></div>`
             );
-            c.style.backgroundImage = `url("${p.src.replace(/"/g, '%22')}")`;
+            // в карточке — маленькое превью: полноразмерные фото с компьютера тормозили открытие вкладки
+            const th = p.th || (/^data:/.test(p.src) ? '' : p.src);
+            if (th) c.style.backgroundImage = `url("${th.replace(/"/g, '%22')}")`;
+            else this.photoThumb(p, c);
             c.onclick = e => {
+                if (e.target.closest('[data-a="crop"]')) return this.recrop(p);
                 if (e.target.closest('.act')) {
                     Store.set(
                         'photos',
@@ -14010,20 +14019,72 @@ const SettingsUI = {
         inp.onchange = () => {
             const f = inp.files[0];
             if (!f) return;
-            const img = new Image();
-            img.onload = () => {
-                const cv = fitCanvas(img);
-                URL.revokeObjectURL(img.src);
-                this.addPhoto(cv.toDataURL('image/jpeg', 0.9), f.name.replace(/\.[^.]+$/, '').slice(0, 24));
-            };
-            img.onerror = () => toast('Не удалось открыть картинку', 'err');
-            img.src = URL.createObjectURL(f);
+            const o = { wall: true };
+            Crop.ask(f, 0, 1, null, o).then(async r => {
+                if (!r) return;
+                try {
+                    const src = await this.fitFile(r);
+                    // обрезали — исходник храним, чтобы область можно было выбрать заново
+                    const orig = r !== f ? await this.fitFile(f) : null;
+                    this.addPhoto(src, f.name.replace(/\.[^.]+$/, '').slice(0, 24), orig && { orig, crop: o.rect });
+                } catch (e) {
+                    toast('Не удалось открыть картинку', 'err');
+                }
+            });
         };
         inp.click();
     },
-    addPhoto(src, name) {
+    // превью своего фото делается один раз и сохраняется вместе с ним
+    photoThumb(p, card) {
+        Photo.shrink(p.src, 320, 0.7).then(th => {
+            card.style.backgroundImage = `url("${th.replace(/"/g, '%22')}")`;
+            if (th === p.src) return;
+            (this._th = this._th || {})[p.id] = th;
+            clearTimeout(this._thT);
+            this._thT = setTimeout(() => {
+                const add = this._th;
+                this._th = {};
+                const photos = Store.get('photos', []);
+                photos.forEach(x => add[x.id] && (x.th = add[x.id]));
+                Store.set('photos', photos);
+            }, 600);
+        });
+    },
+    // файл → data:URL под размер экрана
+    fitFile(f) {
+        return new Promise((res, rej) => {
+            const img = new Image();
+            img.onload = () => {
+                URL.revokeObjectURL(img.src);
+                res(fitCanvas(img).toDataURL('image/jpeg', 0.9));
+            };
+            img.onerror = () => (URL.revokeObjectURL(img.src), rej(new Error('img')));
+            img.src = URL.createObjectURL(f);
+        });
+    },
+    // «Выбрать область» у своего фото: обрезка всегда от исходника
+    async recrop(p) {
+        const base = p.orig || p.src;
+        const f = new File([await (await fetch(base)).blob()], (p.name || 'фон') + '.jpg', { type: 'image/jpeg' });
+        const o = { wall: true, rect: p.crop };
+        const r = await Crop.ask(f, 0, 1, null, o);
+        if (!r) return;
+        const src = r === f ? base : await this.fitFile(r);
         const photos = Store.get('photos', []);
-        const p = { id: U.uid(), src, name };
+        const x = photos.find(v => v.id === p.id);
+        if (!x) return;
+        x.src = src;
+        delete x.th;
+        if (r === f) (delete x.orig, delete x.crop);
+        else ((x.orig = base), (x.crop = o.rect));
+        Store.set('photos', photos);
+        Theme.lastKey = null;
+        Theme.apply();
+        this.draw();
+    },
+    addPhoto(src, name, extra) {
+        const photos = Store.get('photos', []);
+        const p = { id: U.uid(), src, name, ...extra };
         photos.push(p);
         Store.set('photos', photos);
         Settings.patch(x => {
@@ -14680,7 +14741,8 @@ const ADMIN_LEVELS = { 1: 'Младший модератор', 2: 'Модера�
 const Crop = {
     RATIOS: [['', 'Свободно'], ['16:9', '16:9'], ['4:3', '4:3'], ['1:1', '1:1']],
     // file → обрезанный File, исходный (без обрезки / пропуск) или null (отмена). st.skip — «пропустить для остальных»
-    ask(file, idx, total, st) {
+    // o.wall — фон: пропорция «Экран», без счётчика; o.rect — начальная рамка, после «Загрузить» в o.rect итоговая
+    ask(file, idx, total, st, o = {}) {
         if (st && st.skip) return Promise.resolve(file);
         // анимацию gif обрезка бы сломала — грузим как есть
         if (!file || file.type === 'image/gif') return Promise.resolve(file);
@@ -14688,11 +14750,11 @@ const Crop = {
             const url = URL.createObjectURL(file);
             const img = new Image();
             img.onerror = () => (URL.revokeObjectURL(url), resolve(file));
-            img.onload = () => this.run(file, img, url, idx, total, st, resolve);
+            img.onload = () => this.run(file, img, url, idx, total, st, resolve, o);
             img.src = url;
         });
     },
-    run(file, img, url, idx, total, st, resolve) {
+    run(file, img, url, idx, total, st, resolve, o = {}) {
         const W = img.naturalWidth,
             H = img.naturalHeight;
         if (!W || !H) return (URL.revokeObjectURL(url), resolve(file));
@@ -14700,15 +14762,15 @@ const Crop = {
         const left = total - idx - 1;
         const scrim = Layer.add(
             U.h(`<div class="scrim vd-cr-s"><div class="modal vd-crop">
-              <div class="m-head"><div><b>Область фото</b><div class="m-sub">Тяни за точки на рамке или выдели нужную часть мышкой</div></div>${total > 1 ? `<span class="muted">${idx + 1} из ${total}</span>` : ''}<span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
+              <div class="m-head"><div><b>${o.wall ? 'Область фона' : 'Область фото'}</b><div class="m-sub">Тяни за точки на рамке или выдели нужную часть мышкой</div></div>${total > 1 ? `<span class="muted">${idx + 1} из ${total}</span>` : ''}<span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
               <div class="vd-cr-main">
                 <div class="vd-cr-left">
                   <div class="vd-cr-stage"><div class="vd-cr-box"><img alt=""><div class="vd-cr-clip"><div class="vd-cr-dim"></div></div><div class="vd-cr-fr"><div class="g"></div><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div></div>
-                  <div class="vd-cr-tools"><div class="seg">${this.RATIOS.map(([k, n]) => `<button type="button" data-r="${k}">${n}</button>`).join('')}</div><button type="button" class="btn" data-a="all">Всё фото</button><span class="muted vd-cr-size"></span></div>
+                  <div class="vd-cr-tools"><div class="seg">${(o.wall ? [['scr', 'Экран'], ...this.RATIOS] : this.RATIOS).map(([k, n]) => `<button type="button" data-r="${k}">${n}</button>`).join('')}</div><button type="button" class="btn" data-a="all">Всё фото</button><span class="muted vd-cr-size"></span></div>
                 </div>
-                <div class="vd-cr-side"><div class="vd-rep-l">Как будет на форуме</div><div class="vd-cr-pv"><canvas></canvas></div></div>
+                <div class="vd-cr-side"><div class="vd-rep-l">${o.wall ? 'Как будет на экране' : 'Как будет на форуме'}</div><div class="vd-cr-pv"><canvas></canvas></div></div>
               </div>
-              <div class="vd-cr-foot">${left > 0 ? '<button type="button" class="btn" data-a="skip">Пропустить обрезку</button>' : ''}<span style="flex:1"></span><button type="button" class="btn" data-a="no">Отмена</button><button type="button" class="btn pri" data-a="ok">${icon('upload', 14)}Загрузить</button></div>
+              <div class="vd-cr-foot">${left > 0 ? '<button type="button" class="btn" data-a="skip">Пропустить обрезку</button>' : ''}<span style="flex:1"></span><button type="button" class="btn" data-a="no">Отмена</button><button type="button" class="btn pri" data-a="ok">${o.wall ? `${icon('check', 14)}Применить` : `${icon('upload', 14)}Загрузить`}</button></div>
             </div></div>`)
         );
         const $ = s => scrim.querySelector(s);
@@ -14851,7 +14913,7 @@ const Crop = {
         // пропорции
         const segs = [...scrim.querySelectorAll('[data-r]')];
         const setRatio = k => {
-            ratio = k ? +k.split(':')[0] / +k.split(':')[1] : 0;
+            ratio = k === 'scr' ? innerWidth / innerHeight : k ? +k.split(':')[0] / +k.split(':')[1] : 0;
             segs.forEach(b => b.classList.toggle('on', b.dataset.r === k));
             fitRatio();
             paint();
@@ -14901,6 +14963,7 @@ const Crop = {
             if (done) return;
             const b = $('[data-a="ok"]');
             b.disabled = true;
+            o.rect = { ...R };
             finish(await make());
         };
         const onKey = e => {
@@ -14920,7 +14983,11 @@ const Crop = {
             };
         const ro = new ResizeObserver(layout);
         ro.observe(stage);
-        setRatio('');
+        if (o.rect && o.rect.w >= MIN && o.rect.h >= MIN && o.rect.x + o.rect.w <= W + 1 && o.rect.y + o.rect.h <= H + 1) {
+            R = { ...o.rect };
+            segs.forEach(b => b.classList.toggle('on', b.dataset.r === ''));
+            paint();
+        } else setRatio(o.wall ? 'scr' : '');
         layout();
     }
 };
@@ -18149,6 +18216,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.89',
+        ['Свои фоны: при загрузке с компьютера можно выбрать область, у загруженных — кнопка «Выбрать область»', 'Вкладка «Фон» в настройках открывается быстрее']
+    ],
     [
         '1.11.88',
         ['Обрезка фото: подсказка под заголовком, точки на рамке подсвечиваются при открытии']
