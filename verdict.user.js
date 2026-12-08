@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.86
+// @version      1.11.87
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.86', // подставляет build.sh из @version
+    version: '1.11.87', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -9064,6 +9064,44 @@ const UI_CSS = `
 .vd-rep-tabs button { padding: 0 14px; }
 .vd-rep-btn { color: #2fbf71 !important; }
 .vd-rep [hidden] { display: none !important; }
+.scrim.vd-cr-s { place-items: center; padding: 12px; }
+.vd-crop { width: min(1000px, 100%); height: min(680px, 94vh); }
+.vd-crop .m-head b { font-size: 14px; }
+.vd-cr-main { flex: 1; min-height: 0; display: flex; }
+.vd-cr-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vd-cr-stage { flex: 1; min-height: 0; position: relative; margin: 14px 14px 0; border-radius: 12px; background: rgba(0,0,0,.35); border: 1px solid var(--line); }
+.vd-cr-box { position: absolute; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.vd-cr-box img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; -webkit-user-drag: none; }
+.vd-cr-clip { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.vd-cr-dim, .vd-cr-fr { position: absolute; box-sizing: border-box; }
+.vd-cr-dim { box-shadow: 0 0 0 9999px rgba(4,5,8,.64); }
+.vd-cr-fr { border: 1.5px solid #fff; cursor: move; box-shadow: 0 0 0 1px rgba(0,0,0,.35); }
+.vd-cr-fr .g { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; pointer-events: none; background: linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.55) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.55) 0 calc(66.66% + .5px), transparent 0), linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.55) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.55) 0 calc(66.66% + .5px), transparent 0); }
+.vd-cr-box.drag .g { opacity: 1; }
+.vd-cr-fr i { position: absolute; width: 12px; height: 12px; box-sizing: border-box; background: var(--acc); border: 2px solid #fff; border-radius: 3px; transform: translate(-50%, -50%); }
+.vd-cr-fr i::after { content: ''; position: absolute; inset: -9px; }
+.vd-cr-fr [data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; } .vd-cr-fr [data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.vd-cr-fr [data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; } .vd-cr-fr [data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.vd-cr-fr [data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; } .vd-cr-fr [data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.vd-cr-fr [data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; } .vd-cr-fr [data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
+.vd-cr-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px 14px; }
+.vd-cr-size { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.vd-cr-side { width: 250px; flex: none; border-left: 1px solid var(--line); padding: 14px; display: flex; flex-direction: column; min-height: 0; }
+.vd-cr-pv { border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.3); padding: 6px; overflow: hidden; }
+.vd-cr-pv canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 380px; border-radius: 5px; }
+.vd-cr-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .scrim.vd-cr-s { padding: 6px; }
+  .vd-crop { height: calc(100dvh - 12px); max-height: none; border-radius: 14px; }
+  .vd-cr-main { flex-direction: column; }
+  .vd-cr-stage { margin: 10px 10px 0; }
+  .vd-cr-tools { padding: 8px 10px 8px; gap: 8px; }
+  .vd-cr-side { width: auto; border-left: 0; border-top: 1px solid var(--line); padding: 8px 10px; }
+  .vd-cr-side .vd-rep-l { display: none; }
+  .vd-cr-pv canvas { max-height: 92px; }
+  .vd-cr-foot { padding: 10px 12px; gap: 6px; }
+  .vd-cr-foot .btn { padding: 0 10px; }
+}
 .vd-ll { display: flex; flex-direction: column; gap: 6px; }
 .vd-ll-row { display: flex; align-items: center; gap: 8px; }
 .vd-ll-row .inp { flex: 1; height: 36px; }
@@ -14635,6 +14673,255 @@ const REPORT_KINDS = {
 const DOP_WORK = ['МП', 'Онлайн', 'Реакция'];
 // уровни админ-прав (в отчёт пишется число)
 const ADMIN_LEVELS = { 1: 'Младший модератор', 2: 'Модератор', 3: 'Старший модератор', 4: 'Администратор', 5: 'Старший администратор' };
+
+// окно обрезки перед загрузкой фото с компьютера: рамка выделения, пропорции, предпросмотр «как на форуме»
+const Crop = {
+    RATIOS: [['', 'Свободно'], ['16:9', '16:9'], ['4:3', '4:3'], ['1:1', '1:1']],
+    // file → обрезанный File, исходный (без обрезки / пропуск) или null (отмена). st.skip — «пропустить для остальных»
+    ask(file, idx, total, st) {
+        if (st && st.skip) return Promise.resolve(file);
+        // анимацию gif обрезка бы сломала — грузим как есть
+        if (!file || file.type === 'image/gif') return Promise.resolve(file);
+        return new Promise(resolve => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onerror = () => (URL.revokeObjectURL(url), resolve(file));
+            img.onload = () => this.run(file, img, url, idx, total, st, resolve);
+            img.src = url;
+        });
+    },
+    run(file, img, url, idx, total, st, resolve) {
+        const W = img.naturalWidth,
+            H = img.naturalHeight;
+        if (!W || !H) return (URL.revokeObjectURL(url), resolve(file));
+        const MIN = Math.min(16, W, H);
+        const left = total - idx - 1;
+        const scrim = Layer.add(
+            U.h(`<div class="scrim vd-cr-s"><div class="modal vd-crop">
+              <div class="m-head"><b>Область фото</b>${total > 1 ? `<span class="muted">${idx + 1} из ${total}</span>` : ''}<span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
+              <div class="vd-cr-main">
+                <div class="vd-cr-left">
+                  <div class="vd-cr-stage"><div class="vd-cr-box"><img alt=""><div class="vd-cr-clip"><div class="vd-cr-dim"></div></div><div class="vd-cr-fr"><div class="g"></div><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div></div>
+                  <div class="vd-cr-tools"><div class="seg">${this.RATIOS.map(([k, n]) => `<button type="button" data-r="${k}">${n}</button>`).join('')}</div><button type="button" class="btn" data-a="all">Всё фото</button><span class="muted vd-cr-size"></span></div>
+                </div>
+                <div class="vd-cr-side"><div class="vd-rep-l">Как будет на форуме</div><div class="vd-cr-pv"><canvas></canvas></div></div>
+              </div>
+              <div class="vd-cr-foot">${left > 0 ? '<button type="button" class="btn" data-a="skip">Пропустить обрезку</button>' : ''}<span style="flex:1"></span><button type="button" class="btn" data-a="no">Отмена</button><button type="button" class="btn pri" data-a="ok">${icon('upload', 14)}Загрузить</button></div>
+            </div></div>`)
+        );
+        const $ = s => scrim.querySelector(s);
+        const stage = $('.vd-cr-stage'),
+            box = $('.vd-cr-box'),
+            fr = $('.vd-cr-fr'),
+            dim = $('.vd-cr-dim'),
+            cv = $('.vd-cr-side canvas'),
+            sizeEl = $('.vd-cr-size');
+        $('.vd-cr-box img').src = url;
+        let R = { x: 0, y: 0, w: W, h: H },
+            ratio = 0,
+            sc = 1,
+            raf = 0;
+        const full = () => R.x === 0 && R.y === 0 && R.w === W && R.h === H;
+        // показ: фото вписано в сцену, рамка — в его координатах
+        const layout = () => {
+            const sw = stage.clientWidth,
+                sh = stage.clientHeight;
+            if (!sw || !sh) return;
+            sc = Math.min(sw / W, sh / H);
+            const dw = W * sc,
+                dh = H * sc;
+            Object.assign(box.style, { width: dw + 'px', height: dh + 'px', left: (sw - dw) / 2 + 'px', top: (sh - dh) / 2 + 'px' });
+            paint();
+        };
+        const paint = () => {
+            for (const e of [fr, dim]) Object.assign(e.style, { left: R.x * sc + 'px', top: R.y * sc + 'px', width: R.w * sc + 'px', height: R.h * sc + 'px' });
+            sizeEl.textContent = `${Math.round(R.w)} × ${Math.round(R.h)} px`;
+            if (!raf) raf = requestAnimationFrame(preview);
+        };
+        const preview = () => {
+            raf = 0;
+            const pw = Math.max(40, Math.min(cv.parentElement.clientWidth - 2, Math.round(R.w))),
+                ph = Math.max(1, Math.round((pw * R.h) / R.w));
+            if (cv.width !== pw || cv.height !== ph) ((cv.width = pw), (cv.height = ph));
+            const c = cv.getContext('2d');
+            c.drawImage(img, R.x, R.y, R.w, R.h, 0, 0, pw, ph);
+        };
+        // рамка под пропорции: самая большая внутри текущей, по центру
+        const fitRatio = () => {
+            if (!ratio) return;
+            let w = R.w,
+                h = w / ratio;
+            if (h > R.h) ((h = R.h), (w = h * ratio));
+            R = { x: R.x + (R.w - w) / 2, y: R.y + (R.h - h) / 2, w, h };
+        };
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        // рамка от неподвижной точки (ax, ay) до указателя — свободно или с пропорцией
+        const fromAnchor = (ax, ay, px, py) => {
+            const sx = px >= ax ? 1 : -1,
+                sy = py >= ay ? 1 : -1;
+            let w = Math.abs(px - ax),
+                h = Math.abs(py - ay);
+            if (ratio) w / (h || 1) > ratio ? (h = w / ratio) : (w = h * ratio);
+            const mw = sx > 0 ? W - ax : ax,
+                mh = sy > 0 ? H - ay : ay;
+            if (ratio) {
+                const k = Math.min(1, mw / (w || 1), mh / (h || 1));
+                ((w *= k), (h *= k));
+            } else ((w = Math.min(w, mw)), (h = Math.min(h, mh)));
+            return { x: sx > 0 ? ax : ax - w, y: sy > 0 ? ay : ay - h, w, h };
+        };
+        // сторона: меняется одна ось, при пропорции вторая подстраивается вокруг центра
+        const fromSide = (hd, px, py) => {
+            const o = { ...R };
+            if (hd === 'e' || hd === 'w') {
+                const ax = hd === 'e' ? R.x : R.x + R.w,
+                    sx = hd === 'e' ? 1 : -1;
+                let w = clamp((px - ax) * sx, 1, sx > 0 ? W - ax : ax);
+                if (ratio) {
+                    let h = w / ratio;
+                    if (h > H) ((h = H), (w = h * ratio));
+                    o.h = h;
+                    o.y = clamp(R.y + R.h / 2 - h / 2, 0, H - h);
+                }
+                o.w = w;
+                o.x = sx > 0 ? ax : ax - w;
+            } else {
+                const ay = hd === 's' ? R.y : R.y + R.h,
+                    sy = hd === 's' ? 1 : -1;
+                let h = clamp((py - ay) * sy, 1, sy > 0 ? H - ay : ay);
+                if (ratio) {
+                    let w = h * ratio;
+                    if (w > W) ((w = W), (h = w / ratio));
+                    o.w = w;
+                    o.x = clamp(R.x + R.w / 2 - w / 2, 0, W - w);
+                }
+                o.h = h;
+                o.y = sy > 0 ? ay : ay - h;
+            }
+            return o;
+        };
+        const minOk = r => r.w >= MIN && r.h >= MIN;
+        let drag = null;
+        const pt = e => {
+            const b = box.getBoundingClientRect();
+            return { x: clamp((e.clientX - b.left) / sc, 0, W), y: clamp((e.clientY - b.top) / sc, 0, H) };
+        };
+        box.addEventListener('pointerdown', e => {
+            if (e.button) return;
+            e.preventDefault();
+            const p = pt(e),
+                hd = e.target.closest && e.target.closest('[data-h]');
+            if (hd) drag = { t: 'h', h: hd.dataset.h, o: { ...R } };
+            else if (p.x >= R.x && p.x <= R.x + R.w && p.y >= R.y && p.y <= R.y + R.h && !full()) drag = { t: 'm', dx: p.x - R.x, dy: p.y - R.y };
+            else drag = { t: 'n', ax: p.x, ay: p.y, was: { ...R } };
+            box.setPointerCapture(e.pointerId);
+            box.classList.add('drag');
+        });
+        box.addEventListener('pointermove', e => {
+            if (!drag) return;
+            const p = pt(e);
+            if (drag.t === 'm') R = { ...R, x: clamp(p.x - drag.dx, 0, W - R.w), y: clamp(p.y - drag.dy, 0, H - R.h) };
+            else if (drag.t === 'n') {
+                const r = fromAnchor(drag.ax, drag.ay, p.x, p.y);
+                if (r.w > 2 && r.h > 2) R = r;
+            } else {
+                const o = drag.o,
+                    hd = drag.h;
+                let r;
+                if (hd.length === 2) {
+                    // угол: неподвижна противоположная вершина
+                    r = fromAnchor(hd[1] === 'e' ? o.x : o.x + o.w, hd[0] === 's' ? o.y : o.y + o.h, p.x, p.y);
+                } else r = fromSide(hd, p.x, p.y);
+                if (minOk(r)) R = r;
+            }
+            paint();
+        });
+        const up = () => {
+            if (!drag) return;
+            // слишком маленькая новая рамка (случайный клик) — вернуть прежнюю
+            if (drag.t === 'n' && !minOk(R)) R = drag.was;
+            drag = null;
+            box.classList.remove('drag');
+            paint();
+        };
+        box.addEventListener('pointerup', up);
+        box.addEventListener('pointercancel', up);
+        // пропорции
+        const segs = [...scrim.querySelectorAll('[data-r]')];
+        const setRatio = k => {
+            ratio = k ? +k.split(':')[0] / +k.split(':')[1] : 0;
+            segs.forEach(b => b.classList.toggle('on', b.dataset.r === k));
+            fitRatio();
+            paint();
+        };
+        segs.forEach(b => (b.onclick = () => setRatio(b.dataset.r)));
+        $('[data-a="all"]').onclick = () => {
+            R = { x: 0, y: 0, w: W, h: H };
+            setRatio('');
+        };
+        // итог
+        let done = false;
+        const finish = v => {
+            if (done) return;
+            done = true;
+            window.removeEventListener('keydown', onKey, true);
+            ro.disconnect();
+            cancelAnimationFrame(raf);
+            scrim.remove();
+            URL.revokeObjectURL(url);
+            resolve(v);
+        };
+        const make = () =>
+            new Promise(res => {
+                if (full()) return res(file);
+                const png = file.type === 'image/png',
+                    type = png ? 'image/png' : 'image/jpeg';
+                const w = Math.max(1, Math.round(R.w)),
+                    h = Math.max(1, Math.round(R.h));
+                const c = document.createElement('canvas');
+                c.width = w;
+                c.height = h;
+                const x = c.getContext('2d');
+                if (!png) ((x.fillStyle = '#fff'), x.fillRect(0, 0, w, h));
+                x.drawImage(img, Math.round(R.x), Math.round(R.y), w, h, 0, 0, w, h);
+                c.toBlob(
+                    b => {
+                        if (!b) return res(file);
+                        const ext = png ? 'png' : 'jpg',
+                            nm = (file.name || 'image').replace(/\.[a-z0-9]+$/i, '') + '.' + ext;
+                        res(new File([b], nm, { type }));
+                    },
+                    type,
+                    0.92
+                );
+            });
+        const ok = async () => {
+            if (done) return;
+            const b = $('[data-a="ok"]');
+            b.disabled = true;
+            finish(await make());
+        };
+        const onKey = e => {
+            if (e.key !== 'Escape' && e.key !== 'Enter') return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            e.key === 'Enter' ? ok() : finish(null);
+        };
+        window.addEventListener('keydown', onKey, true);
+        $('[data-a="ok"]').onclick = ok;
+        $('[data-a="no"]').onclick = $('[data-a="x"]').onclick = () => finish(null);
+        const sk = $('[data-a="skip"]');
+        if (sk)
+            sk.onclick = () => {
+                if (st) st.skip = true;
+                finish(file);
+            };
+        const ro = new ResizeObserver(layout);
+        ro.observe(stage);
+        setRatio('');
+        layout();
+    }
+};
 const Reports = {
     cfg() {
         return Settings.get().reports;
@@ -14934,8 +15221,13 @@ const Reports = {
         };
         // несколько файлов — по свободным полям, новые поля добавляются сами
         const putMany = async (row, files) => {
-            for (const [i, f] of files.entries()) {
-                let r = i ? [...box.children].find(empty) : row;
+            const st = { skip: false };
+            let k = 0;
+            for (const [i, f0] of files.entries()) {
+                // сначала выбор области (отмена — фото не грузим)
+                const f = await Crop.ask(f0, i, files.length, st);
+                if (!f) continue;
+                let r = k++ ? [...box.children].find(empty) : row;
                 if (!r && box.childElementCount < max) (add(), (r = box.lastElementChild));
                 if (!r) return toast(`Сюда помещается не больше ${max} фото`, 'err');
                 await put(r, f);
@@ -17855,6 +18147,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.87',
+        ['Отчёт о норме: фото с компьютера (выбор, Ctrl+V, перетаскивание) перед загрузкой можно обрезать — рамка, пропорции 16:9 / 4:3 / 1:1, предпросмотр «Как будет на форуме»']
+    ],
     [
         '1.11.86',
         [
