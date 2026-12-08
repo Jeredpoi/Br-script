@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.87
+// @version      1.11.88
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.87', // подставляет build.sh из @version
+    version: '1.11.88', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -9079,6 +9079,8 @@ const UI_CSS = `
 .vd-cr-fr .g { position: absolute; inset: 0; opacity: 0; transition: opacity .12s; pointer-events: none; background: linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.55) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.55) 0 calc(66.66% + .5px), transparent 0), linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.55) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.55) 0 calc(66.66% + .5px), transparent 0); }
 .vd-cr-box.drag .g { opacity: 1; }
 .vd-cr-fr i { position: absolute; width: 12px; height: 12px; box-sizing: border-box; background: var(--acc); border: 2px solid #fff; border-radius: 3px; transform: translate(-50%, -50%); }
+.vd-cr-fr i { animation: vd-cr-p 1s ease-in-out 3; }
+@keyframes vd-cr-p { 50% { transform: translate(-50%, -50%) scale(1.7); box-shadow: 0 0 0 4px rgba(255,255,255,.35); } }
 .vd-cr-fr i::after { content: ''; position: absolute; inset: -9px; }
 .vd-cr-fr [data-h="nw"] { left: 0; top: 0; cursor: nwse-resize; } .vd-cr-fr [data-h="n"] { left: 50%; top: 0; cursor: ns-resize; }
 .vd-cr-fr [data-h="ne"] { left: 100%; top: 0; cursor: nesw-resize; } .vd-cr-fr [data-h="e"] { left: 100%; top: 50%; cursor: ew-resize; }
@@ -14698,7 +14700,7 @@ const Crop = {
         const left = total - idx - 1;
         const scrim = Layer.add(
             U.h(`<div class="scrim vd-cr-s"><div class="modal vd-crop">
-              <div class="m-head"><b>Область фото</b>${total > 1 ? `<span class="muted">${idx + 1} из ${total}</span>` : ''}<span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
+              <div class="m-head"><div><b>Область фото</b><div class="m-sub">Тяни за точки на рамке или выдели нужную часть мышкой</div></div>${total > 1 ? `<span class="muted">${idx + 1} из ${total}</span>` : ''}<span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
               <div class="vd-cr-main">
                 <div class="vd-cr-left">
                   <div class="vd-cr-stage"><div class="vd-cr-box"><img alt=""><div class="vd-cr-clip"><div class="vd-cr-dim"></div></div><div class="vd-cr-fr"><div class="g"></div><i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i></div></div></div>
@@ -18147,6 +18149,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.88',
+        ['Обрезка фото: подсказка под заголовком, точки на рамке подсвечиваются при открытии']
+    ],
     [
         '1.11.87',
         ['Отчёт о норме: фото с компьютера (выбор, Ctrl+V, перетаскивание) перед загрузкой можно обрезать — рамка, пропорции 16:9 / 4:3 / 1:1, предпросмотр «Как будет на форуме»']
