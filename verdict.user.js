@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.91
+// @version      1.11.92
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.91', // подставляет build.sh из @version
+    version: '1.11.92', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -287,7 +287,7 @@ const DEFAULT_SETTINGS = {
     packVis: {}, // ручные правки видимости разделов поверх должности
     verdictVis: {}, // ручные правки видимости вердиктов
     hiddenItems: [], // ответы, скрытые кнопкой «глаз»
-    autograph: { style: 'classic', custom: '' },
+    autograph: { style: 'classic', custom: '', wish: -1 },
     threadAge: true, // сколько прошло с создания темы
     nickCopy: true, // ники Имя_Фамилия в постах подсвечены и копируются по клику
     imgPreview: true, // ссылки на фото открываются в окне быстрого просмотра
@@ -11254,36 +11254,36 @@ const BioPanel = {
 
 // автограф в профиле
 // строка автографа над полем на стене профиля
-// переменные: {nick} владелец профиля, {admin}, {role}, {date}, {acc}, {acc2}, {wish} — пожелание
-// пожелание выбирается по нику: у каждого игрока своё, при повторном открытии то же
+// переменные: {nick} владелец профиля, {admin} — твой ник, {wish} — выбранный текст, {date}, {acc}, {acc2}
+// роспись от себя: короткое пожелание и твоё имя, без должности
 
 const AUTOGRAPH_WISHES = [
-    'Пусть всё задуманное сбывается.',
-    'Желаю удачи во всех начинаниях.',
-    'Пусть рядом всегда будут надёжные люди.',
-    'Тепла, удачи и хорошего настроения.',
-    'Пусть каждый день приносит повод улыбнуться.',
-    'Желаю лёгкой дороги и верных друзей.'
+    'Удачи!',
+    'Удачи тебе во всём!',
+    'Всего самого доброго!',
+    'Пусть всё получается!',
+    'Хорошего настроения!',
+    'Всех благ!',
+    'Береги себя!',
+    'Был рад пообщаться!',
+    'Отличного дня!',
+    'Только вперёд!'
 ];
 
 const AUTOGRAPH_STYLES = {
     classic: {
         name: 'Классика',
-        text: '[CENTER][FONT=Georgia][SIZE=5][I]{nick}[/I][/SIZE]\n[SIZE=4]{wish}[/SIZE]\n\n[SIZE=3][I]{admin} · {date}[/I][/SIZE][/FONT][/CENTER]'
+        text: '[CENTER][FONT=Georgia][SIZE=5][I]{wish}[/I][/SIZE]\n[SIZE=3]{admin}[/SIZE][/FONT][/CENTER]'
     },
     neon: {
         name: 'Акцент',
-        text: '[CENTER][SIZE=5][B][COLOR={acc}]{nick}[/COLOR][/B][/SIZE]\n[COLOR=#d0d3da]На добрую память![/COLOR]\n\n[SIZE=3][COLOR={acc2}]{admin} · {date}[/COLOR][/SIZE][/CENTER]'
-    },
-    memory: {
-        name: 'На память',
-        text: '[FONT=Georgia][SIZE=4][I]{nick}, на долгую и добрую память.[/I][/SIZE]\n[SIZE=4]{wish}[/SIZE]\n\n[RIGHT][SIZE=4][B]{admin}[/B][/SIZE]\n[SIZE=3][COLOR=#8b8f9a]{date}[/COLOR][/SIZE][/RIGHT][/FONT]'
+        text: '[CENTER][SIZE=5][B][COLOR={acc}]{wish}[/COLOR][/B][/SIZE]\n[COLOR={acc2}]{admin}[/COLOR][/CENTER]'
     },
     signature: {
         name: 'Подпись',
-        text: '[RIGHT][FONT=Georgia][I]С наилучшими пожеланиями,[/I]\n[SIZE=5][B]{admin}[/B][/SIZE]\n[SIZE=3][COLOR=#8b8f9a]{date}[/COLOR][/SIZE][/FONT][/RIGHT]'
+        text: '[RIGHT][FONT=Georgia][SIZE=4]{wish}[/SIZE]\n[SIZE=5][I][B]{admin}[/B][/I][/SIZE][/FONT][/RIGHT]'
     },
-    minimal: { name: 'Минимал', text: '[I]На память — {admin}, {date}[/I]' },
+    minimal: { name: 'Минимал', text: '{wish} [I]{admin}[/I]' },
     custom: { name: 'Свой', text: '' }
 };
 
@@ -11306,20 +11306,26 @@ const Autograph = {
         if (style === 'custom') return a.custom || AUTOGRAPH_STYLES.classic.text;
         return (AUTOGRAPH_STYLES[style] || AUTOGRAPH_STYLES.classic).text;
     },
+    // текст: выбранный в настройках, иначе свой для каждого ника
+    wish(nick) {
+        const w = Settings.get().autograph.wish;
+        if (w >= 0 && w < AUTOGRAPH_WISHES.length) return AUTOGRAPH_WISHES[w];
+        let h = 0;
+        for (const c of String(nick).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        return AUTOGRAPH_WISHES[h % AUTOGRAPH_WISHES.length];
+    },
     build(style, nick) {
         const s = Settings.get();
+        nick = nick || this.owner();
         const vars = {
-            nick: nick || this.owner(),
-            admin: Page.me() || 'Администрация',
-            role: Access.title() || 'Администрация',
+            nick,
+            admin: (Page.me() || 'Твой ник').replace(/_/g, ' '),
+            role: Access.title() || '',
+            wish: this.wish(nick),
             date: new Date().toLocaleDateString('ru-RU'),
             acc: s.accent,
             acc2: Colors.get(s, 'accent2')
         };
-        // у каждого ника своё пожелание
-        let h = 0;
-        for (const c of String(vars.nick).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-        vars.wish = AUTOGRAPH_WISHES[h % AUTOGRAPH_WISHES.length];
         return this.template(style).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
     },
     isProfile() {
@@ -11356,6 +11362,7 @@ class AutographBar {
                   )
                   .join('')}</span>
               <span class="spacer"></span>
+              <button class="icon-btn" data-a="next" title="Другой текст">${icon('dice')}</button>
               <button class="icon-btn" data-a="settings" title="Настроить свой текст">${icon('gear')}</button>
             </div>
             <div class="xf-body ag-prev">${BB.render(Autograph.build(style))}</div>
@@ -11368,6 +11375,10 @@ class AutographBar {
         this.root.querySelectorAll('[data-s]').forEach(b => {
             b.onclick = () => Settings.patch(x => (x.autograph.style = b.dataset.s));
         });
+        this.root.querySelector('[data-a="next"]').onclick = () => {
+            const cur = AUTOGRAPH_WISHES.indexOf(Autograph.wish(Autograph.owner()));
+            Settings.patch(x => (x.autograph.wish = (cur + 1) % AUTOGRAPH_WISHES.length));
+        };
         this.root.querySelector('[data-a="settings"]').onclick = () => SettingsUI.open('autograph');
         this.root.querySelector('[data-a="insert"]').onclick = () => Editor.insert(this.form, Autograph.build(style));
         this.root.querySelector('[data-a="send"]').onclick = async e => {
@@ -14119,7 +14130,7 @@ const SettingsUI = {
         const a = Settings.get().autograph;
         pane.appendChild(
             U.h(
-                `<div class="muted" style="margin:-6px 0 14px;font-size:12px">Кнопка появляется на странице профиля над полем «Написать на стене». Пример ниже — для игрока Nick_Name.</div>`
+                `<div class="muted" style="margin:-6px 0 14px;font-size:12px">Кнопка появляется на странице профиля над полем «Написать на стене». </div>`
             )
         );
         const grid = U.h('<div class="split" style="margin-bottom:18px"></div>');
@@ -14134,11 +14145,22 @@ const SettingsUI = {
             grid.appendChild(card);
         });
         pane.appendChild(grid);
+        const ws = this.sec(pane, 'Текст');
+        const chips = U.h('<div class="chips" style="margin-bottom:18px"></div>');
+        [[-1, 'Разный для каждого'], ...AUTOGRAPH_WISHES.map((w, i) => [i, w])].forEach(([i, w]) => {
+            const b = U.h(`<button class="pill ${(a.wish ?? -1) === i ? 'on' : ''}" style="padding:0 12px">${U.esc(w)}</button>`);
+            b.onclick = () => {
+                Settings.patch(x => (x.autograph.wish = i));
+                this.draw();
+            };
+            chips.appendChild(b);
+        });
+        ws.appendChild(chips);
         const sec = this.sec(pane, 'Свой текст');
         const ta = U.h('<textarea class="inp" placeholder="BBCode и переменные"></textarea>');
         ta.value = a.custom || AUTOGRAPH_STYLES.classic.text;
         const vars = U.h(
-            `<div class="vars">${['nick', 'admin', 'role', 'date', 'wish', 'acc', 'acc2'].map(v => `<button data-var="${v}">{${v}}</button>`).join('')}</div>`
+            `<div class="vars">${['wish', 'admin', 'nick', 'date', 'acc', 'acc2'].map(v => `<button data-var="${v}">{${v}}</button>`).join('')}</div>`
         );
         const prev = U.h('<div class="xf-body" style="margin-top:10px"></div>');
         const save = U.debounce(() => {
@@ -18234,6 +18256,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.92',
+        ['Автограф — роспись от себя: короткое пожелание и твоё имя, без должности и «администрации»; текст можно выбрать в настройках или кнопкой «Другой текст»']
+    ],
     [
         '1.11.91',
         ['Автограф: шаблоны переписаны — «На добрую память», «С наилучшими пожеланиями», короткие пожелания без цитат; переменная {wish}']
