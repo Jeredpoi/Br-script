@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.89
+// @version      1.11.90
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.89', // подставляет build.sh из @version
+    version: '1.11.90', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -11254,22 +11254,53 @@ const BioPanel = {
 
 // автограф в профиле
 // строка автографа над полем на стене профиля
-// переменные: {nick} владелец профиля, {admin}, {role}, {date}, {acc}, {acc2}
+// переменные: {nick} владелец профиля, {admin}, {role}, {date}, {acc}, {acc2}, {quote} и {author} — цитата, {def} — толкование
+// цитата и толкование выбираются по нику: у каждого игрока свои, при повторном открытии те же
+
+const AUTOGRAPH_QUOTES = [
+    ['В человеке должно быть всё прекрасно: и лицо, и одежда, и душа, и мысли.', 'А. П. Чехов'],
+    ['Будь собой — прочие роли уже заняты.', 'Оскар Уайльд'],
+    ['Делай, что должно, и будь что будет.', 'Марк Аврелий'],
+    ['Улыбка — кратчайшее расстояние между людьми.', 'Виктор Борге'],
+    ['Счастлив тот, кто счастлив у себя дома.', 'Л. Н. Толстой'],
+    ['Всё проходит, и это пройдёт.', 'царь Соломон'],
+    ['Не бойся идти медленно — бойся стоять на месте.', 'китайская мудрость'],
+    ['Надо любить жизнь больше, чем смысл жизни.', 'Ф. М. Достоевский'],
+    ['Кто хочет — ищет возможности, кто не хочет — ищет причины.', 'Сократ'],
+    ['Мы в ответе за тех, кого приручили.', 'Антуан де Сент-Экзюпери'],
+    ['Счастье не в том, чтобы делать всегда, что хочешь, а в том, чтобы всегда хотеть того, что делаешь.', 'Л. Н. Толстой'],
+    ['Лучший способ предсказать будущее — создать его.', 'Питер Друкер'],
+    ['Жизнь — это то, что с тобой происходит, пока ты строишь другие планы.', 'Джон Леннон'],
+    ['Талант — это вера в себя, в свою силу.', 'М. Горький']
+];
+const AUTOGRAPH_DEFS = [
+    'человек, с которым приятно говорить и легко молчать',
+    'тот, чьё слово весит больше подписи',
+    'собеседник, после встречи с которым день становится светлее',
+    'редкое сочетание характера, вкуса и чувства меры',
+    'тот, кто не ищет лёгких путей, но всегда находит верные',
+    'человек слова и дела; синоним — надёжность',
+    'тот, о ком вспоминают с улыбкой'
+];
 
 const AUTOGRAPH_STYLES = {
     classic: {
         name: 'Классика',
-        text: '[CENTER][FONT=Georgia][SIZE=5][I]{nick}[/I][/SIZE]\n[SIZE=4]Спасибо за игру на нашем сервере! Удачи и хорошего RP.[/SIZE]\n\n[SIZE=3][I]— {admin}, {role} · {date}[/I][/SIZE][/FONT][/CENTER]'
+        text: '[CENTER][FONT=Georgia][SIZE=5][I]{nick}[/I][/SIZE]\n\n[SIZE=4]«{quote}»[/SIZE]\n[SIZE=3][COLOR=#8b8f9a]{author}[/COLOR][/SIZE]\n\n[SIZE=3][I]{admin} · {date}[/I][/SIZE][/FONT][/CENTER]'
     },
     neon: {
-        name: 'Неон',
-        text: '[CENTER][SIZE=5][B][COLOR={acc}]✦ {nick} ✦[/COLOR][/B][/SIZE]\n[COLOR=#d0d3da]Рад знакомству — пусть всё получается![/COLOR]\n[SIZE=3][COLOR={acc2}]— {admin} · {date}[/COLOR][/SIZE][/CENTER]'
+        name: 'Акцент',
+        text: '[CENTER][SIZE=5][B][COLOR={acc}]{nick}[/COLOR][/B][/SIZE]\n[I][COLOR=#d0d3da]«{quote}»[/COLOR][/I]\n[SIZE=2][COLOR=#8b8f9a]{author}[/COLOR][/SIZE]\n\n[SIZE=3][COLOR={acc2}]{admin}[/COLOR][/SIZE][/CENTER]'
+    },
+    dict: {
+        name: 'Словарь',
+        text: '[FONT=Georgia][SIZE=5][B]{nick}[/B][/SIZE] [I][COLOR=#8b8f9a]сущ., собств.[/COLOR][/I]\n[SIZE=4]{def}.[/SIZE]\n\n[RIGHT][SIZE=3][I]{admin}, {date}[/I][/SIZE][/RIGHT][/FONT]'
     },
     signature: {
         name: 'Подпись',
-        text: '[RIGHT][FONT=Georgia][I]С уважением,[/I]\n[SIZE=5][B]{admin}[/B][/SIZE]\n[SIZE=3][COLOR=#8b8f9a]{role} · {date}[/COLOR][/SIZE][/FONT][/RIGHT]'
+        text: '[RIGHT][FONT=Georgia][I]«{quote}»[/I]\n[SIZE=2][COLOR=#8b8f9a]{author}[/COLOR][/SIZE]\n\n[SIZE=5][B]{admin}[/B][/SIZE]\n[SIZE=3][COLOR=#8b8f9a]{date}[/COLOR][/SIZE][/FONT][/RIGHT]'
     },
-    minimal: { name: 'Минимал', text: '[I]Автограф: {admin} · {date}[/I]' },
+    minimal: { name: 'Минимал', text: '[I]«{quote}»[/I] [COLOR=#8b8f9a]— {author}[/COLOR]\n[SIZE=2]{admin}[/SIZE]' },
     custom: { name: 'Свой', text: '' }
 };
 
@@ -11302,6 +11333,15 @@ const Autograph = {
             acc: s.accent,
             acc2: Colors.get(s, 'accent2')
         };
+        // у каждого ника своя цитата и своё толкование
+        let h = 0;
+        for (const c of String(vars.nick).toLowerCase()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+        h += Object.keys(AUTOGRAPH_STYLES).indexOf(style) * 5;
+        const q = AUTOGRAPH_QUOTES[h % AUTOGRAPH_QUOTES.length];
+        vars.quote = q[0];
+        vars.author = q[1];
+        vars.def = AUTOGRAPH_DEFS[(h >>> 4) % AUTOGRAPH_DEFS.length];
+        vars.def = vars.def[0].toUpperCase() + vars.def.slice(1);
         return this.template(style).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
     },
     isProfile() {
@@ -14120,7 +14160,7 @@ const SettingsUI = {
         const ta = U.h('<textarea class="inp" placeholder="BBCode и переменные"></textarea>');
         ta.value = a.custom || AUTOGRAPH_STYLES.classic.text;
         const vars = U.h(
-            `<div class="vars">${['nick', 'admin', 'role', 'date', 'acc', 'acc2'].map(v => `<button data-var="${v}">{${v}}</button>`).join('')}</div>`
+            `<div class="vars">${['nick', 'admin', 'role', 'date', 'quote', 'author', 'def', 'acc', 'acc2'].map(v => `<button data-var="${v}">{${v}}</button>`).join('')}</div>`
         );
         const prev = U.h('<div class="xf-body" style="margin-top:10px"></div>');
         const save = U.debounce(() => {
@@ -18216,6 +18256,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.90',
+        ['Автограф: новые шаблоны — цитаты с авторами и «Словарь», без фраз про игру; переменные {quote}, {author}, {def} для своего текста']
+    ],
     [
         '1.11.89',
         ['Свои фоны: при загрузке с компьютера можно выбрать область, у загруженных — кнопка «Выбрать область»', 'Вкладка «Фон» в настройках открывается быстрее']
