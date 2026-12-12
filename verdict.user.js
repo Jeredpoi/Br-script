@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.92
+// @version      1.11.93
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -68,7 +68,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.92', // подставляет build.sh из @version
+    version: '1.11.93', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
     build: 'VRD-7Q4K-2026',
@@ -14159,9 +14159,51 @@ const SettingsUI = {
         const sec = this.sec(pane, 'Свой текст');
         const ta = U.h('<textarea class="inp" placeholder="BBCode и переменные"></textarea>');
         ta.value = a.custom || AUTOGRAPH_STYLES.classic.text;
+        // переменные — понятными словами; в текст вставляется {код}
+        const VARS = [
+            ['wish', 'Пожелание'],
+            ['admin', 'Твой ник'],
+            ['nick', 'Ник владельца'],
+            ['date', 'Дата'],
+            ['acc', 'Цвет акцента'],
+            ['acc2', 'Второй цвет']
+        ];
         const vars = U.h(
-            `<div class="vars">${['wish', 'admin', 'nick', 'date', 'acc', 'acc2'].map(v => `<button data-var="${v}">{${v}}</button>`).join('')}</div>`
+            `<div class="ag-row"><span class="ag-lbl">Подставится само</span>${VARS.map(([v, n]) => `<button class="ag-b" data-var="${v}" title="{${v}}">${n}</button>`).join('')}</div>`
         );
+        // оформление: оборачивает выделенный текст тегом (без выделения — ставит пару тегов на место курсора)
+        const TAGS = [
+            ['CENTER', 'По центру', 'По центру'],
+            ['LEFT', 'Слева', 'По левому краю'],
+            ['RIGHT', 'Справа', 'По правому краю'],
+            null,
+            ['B', '<b>Ж</b>', 'Жирный'],
+            ['I', '<i>К</i>', 'Курсив'],
+            ['U', '<u>П</u>', 'Подчёркнутый'],
+            ['S', '<s>З</s>', 'Зачёркнутый'],
+            null,
+            ['FONT=Georgia', '<span style="font-family:Georgia">Georgia</span>', 'Шрифт с засечками'],
+            ['SIZE=5', 'Крупно', 'Размер 5'],
+            ['SIZE=3', 'Мелко', 'Размер 3']
+        ];
+        const tools = U.h(
+            `<div class="ag-row"><span class="ag-lbl">Оформление</span>${TAGS.map(t => (t ? `<button class="ag-b" data-tag="${t[0]}" title="${t[2]}">${t[1]}</button>` : '<span class="ag-sep"></span>')).join('')}</div>`
+        );
+        tools.querySelectorAll('[data-tag]').forEach(b => {
+            b.onmousedown = e => e.preventDefault();
+            b.onclick = () => {
+                const open = `[${b.dataset.tag}]`,
+                    close = `[/${b.dataset.tag.split('=')[0]}]`;
+                const x = ta.selectionStart,
+                    y = ta.selectionEnd;
+                const sel = ta.value.slice(x, y);
+                ta.setRangeText(open + sel + close, x, y, 'end');
+                if (x === y) ta.setSelectionRange(x + open.length, x + open.length);
+                else ta.setSelectionRange(x + open.length, x + open.length + sel.length);
+                ta.focus();
+                save();
+            };
+        });
         const prev = U.h('<div class="xf-body" style="margin-top:10px"></div>');
         const save = U.debounce(() => {
             Settings.patch(x => (x.autograph.custom = ta.value));
@@ -14179,12 +14221,19 @@ const SettingsUI = {
             };
         });
         prev.innerHTML = BB.render(Autograph.build('custom', 'Nick_Name'));
-        const hint = U.h(
-            `<div class="muted" style="margin:-4px 0 8px;font-size:11.5px">Выдели часть текста — появится меню: цвет, жирный, курсив, размер.</div>`
-        );
+        const css = U.h(`<style>
+            .ag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0 0 8px; }
+            .ag-lbl { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--tx-3, var(--tx-2)); flex-basis: 100%; margin: 2px 0 1px; }
+            .ag-b { height: 26px; padding: 0 10px; border-radius: 7px; font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1; color: var(--tx-2); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.08); cursor: pointer; }
+            .ag-b:hover { color: var(--tx); background: var(--acc-a); border-color: transparent; }
+            .ag-sep { width: 1px; height: 18px; background: rgba(255,255,255,.12); margin: 0 3px; }
+            .ag-prev { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: rgba(0,0,0,.18); border: 1px dashed rgba(255,255,255,.1); }
+        </style>`);
+        prev.className = 'xf-body ag-prev';
+        prev.style.marginTop = '';
         const field = U.h('<div class="bbp-field"></div>');
         field.appendChild(ta);
-        sec.append(hint, field, vars, prev);
+        sec.append(css, tools, field, vars, prev);
         BBPop.attach(ta);
     },
 
@@ -18256,6 +18305,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.93',
+        ['Автограф: свой текст — кнопки оформления (по центру, слева, справа, жирный, курсив, шрифт, размер) и переменные понятными словами']
+    ],
     [
         '1.11.92',
         ['Автограф — роспись от себя: короткое пожелание и твоё имя, без должности и «администрации»; текст можно выбрать в настройках или кнопкой «Другой текст»']
