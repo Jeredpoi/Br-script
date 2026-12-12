@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.93
+// @version      1.11.94
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -47,8 +47,8 @@
 // @connect      *
 // @run-at       document-start
 // @noframes
-// @updateURL    https://raw.githubusercontent.com/Jeredpoi/Br-script/main/verdict.meta.js
-// @downloadURL  https://raw.githubusercontent.com/Jeredpoi/Br-script/main/verdict.user.js
+// @updateURL    https://201-10-74-8.sslip.io/dl/verdict.meta.js
+// @downloadURL  https://201-10-74-8.sslip.io/dl/verdict.user.js
 // @license      Proprietary, © VERDICT. Копирование и выдача за своё запрещены.
 // ==/UserScript==
 
@@ -68,9 +68,9 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.93', // подставляет build.sh из @version
+    version: '1.11.94', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
-    update: 'https://raw.githubusercontent.com/Jeredpoi/Br-script/main',
+    update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
     // mail: адрес почты разработчика (Google Apps Script из server/), telegram и vk для ссылок во вкладке «Связь»
     dev: {
@@ -18305,6 +18305,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.94',
+        ['Обновления VERDICT теперь приходят с сервера VERDICT, а не с GitHub']
+    ],
     [
         '1.11.93',
         ['Автограф: свой текст — кнопки оформления (по центру, слева, справа, жирный, курсив, шрифт, размер) и переменные понятными словами']

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.93
+// @version      1.11.94
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -47,7 +47,7 @@
 // @connect      *
 // @run-at       document-start
 // @noframes
-// @updateURL    https://raw.githubusercontent.com/Jeredpoi/Br-script/main/verdict.meta.js
-// @downloadURL  https://raw.githubusercontent.com/Jeredpoi/Br-script/main/verdict.user.js
+// @updateURL    https://201-10-74-8.sslip.io/dl/verdict.meta.js
+// @downloadURL  https://201-10-74-8.sslip.io/dl/verdict.user.js
 // @license      Proprietary, © VERDICT. Копирование и выдача за своё запрещены.
 // ==/UserScript==
