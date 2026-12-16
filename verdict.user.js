@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.96
+// @version      1.11.97
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.96', // подставляет build.sh из @version
+    version: '1.11.97', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -16747,14 +16747,19 @@ const Lightbox = {
     },
 
     // открытые прокси картинок — по очереди, если хостинг закрыт в стране модератора или долго грузит
+    // свой сервер VERDICT (Финляндия) — первым, потом открытые прокси
+    srvBase() {
+        return String((BRAND.dev && BRAND.dev.srv) || '').replace(/\/api\/mail$/, '');
+    },
     PROXIES: [
+        s => (Lightbox.srvBase() ? Lightbox.srvBase() + '/api/img?u=' + encodeURIComponent(s) : ''),
         s => 'https://wsrv.nl/?url=' + encodeURIComponent(s) + '&we&w=2400',
         s => 'https://external-content.duckduckgo.com/iu/?u=' + encodeURIComponent(s),
         s => 'https://images1-focus-opensocial.googleusercontent.com/gadgets/proxy?container=focus&refresh=86400&url=' + encodeURIComponent(s),
         s => (/[?#]/.test(s) ? '' : 'https://i0.wp.com/' + s.replace(/^https?:\/\//i, ''))
     ],
     proxies(src) {
-        if (!/^https?:\/\//i.test(src || '') || /wsrv\.nl|duckduckgo\.com\/iu|gadgets\/proxy|i0\.wp\.com/.test(src)) return [];
+        if (!/^https?:\/\//i.test(src || '') || /wsrv\.nl|duckduckgo\.com\/iu|gadgets\/proxy|i0\.wp\.com|\/api\/img\?u=/.test(src)) return [];
         return this.PROXIES.map(f => f(src)).filter(Boolean);
     },
     proxy(src) {
@@ -17123,6 +17128,7 @@ const Lightbox = {
         // страница хостинга напрямую; не открылась (закрыт в стране, не отвечает) — через открытые прокси страниц
         const via = [
             u => u,
+            ...(this.srvBase() ? [u => this.srvBase() + '/api/img/page?u=' + encodeURIComponent(u)] : []),
             u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
             u => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u),
             u => 'https://corsproxy.io/?url=' + encodeURIComponent(u)
@@ -18407,6 +18413,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.97',
+        ['Просмотр фото: если хостинг не открывается, фото грузится через сервер VERDICT']
+    ],
     [
         '1.11.96',
         ['Список ответов при наведении больше не остаётся висеть на месте при прокрутке — едет вместе с кнопкой']
