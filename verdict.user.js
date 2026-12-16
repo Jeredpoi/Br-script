@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.1
+// @version      1.12.2
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.1', // подставляет build.sh из @version
+    version: '1.12.2', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -9969,28 +9969,19 @@ const NickColors = {
         const f = v => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
     },
-    // null — цвет и так виден
+    // null — цвет и так виден (красный ГА #CC0000 читается — его не трогаем, иначе ник не в цвет роли)
     lift(css) {
         const m = String(css).match(/\d+(\.\d+)?/g);
         if (!m || m.length < 3) return null;
-        let [r, g, b] = m.slice(0, 3).map(Number);
-        if (this.lum(r, g, b) >= 0.2) return null;
-        r /= 255;
-        g /= 255;
-        b /= 255;
-        const mx = Math.max(r, g, b),
-            mn = Math.min(r, g, b),
-            d = mx - mn;
-        if (d < 0.08) return '#c9ccd4';
-        let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
-        h = (h * 60 + 360) % 360;
-        // светлее, пока не станет читаемым на тёмном (синему нужно больше)
-        for (let l = 0.55; l <= 0.86; l += 0.03) {
-            const hx = ColorPick.hex(h, 0.9, l),
-                n = parseInt(hx.slice(1), 16);
-            if (this.lum(n >> 16, (n >> 8) & 255, n & 255) >= 0.3) return hx;
-        }
-        return ColorPick.hex(h, 0.9, 0.86);
+        const [r, g, b] = m.slice(0, 3).map(Number);
+        const hx = '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+        const DARK = '#0c0d12';
+        if (ColorPick.contrast(hx, DARK) >= 3) return null;
+        const sat = ColorPick.satOf(hx);
+        if (sat < 0.08) return '#c9ccd4';
+        // тот же тон и насыщенность, только светлее — ровно до читаемости
+        const l = (Math.max(r, g, b) + Math.min(r, g, b)) / 510;
+        return ColorPick.fit(ColorPick.hueOf(hx), Math.min(0.8, Math.max(0.5, sat)), l, DARK, 3.6, 1);
     }
 };
 function forumCss(s) {
@@ -19045,6 +19036,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12.2',
+        [
+            'Ники: красный ник ГА и другие читаемые цвета ролей больше не перекрашиваются; светлеют только по-настоящему тёмные (синий, чёрный), и в своём же оттенке'
+        ]
+    ],
     [
         '1.12.1',
         [
