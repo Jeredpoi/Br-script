@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.94
+// @version      1.11.95
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -12,6 +12,7 @@
 // @grant        GM_info
 // @grant        unsafeWindow
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @connect      speller.yandex.net
 // @connect      unsplash.com
 // @connect      images.unsplash.com
@@ -68,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.94', // подставляет build.sh из @version
+    version: '1.11.95', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -16854,6 +16855,9 @@ const Lightbox = {
         if (host === 'i.imgur.com' && /\.gifv$/i.test(u.pathname)) return this.VID + u.href.replace(/\.gifv(\?|$)/i, '.mp4$1');
         if (this.IMG.test(u.pathname)) return u.href;
         if (this.VID_RE.test(u.pathname)) return this.VID + u.href;
+        // Google Диск: фото — сразу картинкой (без плеера и без перехода в приложение), видео — плеером Диска
+        const gdId = /^drive\.google\.com$/i.test(host) && ((u.pathname.match(/\/file\/d\/([\w-]{10,})/) || [])[1] || (u.pathname === '/open' && u.searchParams.get('id')) || (u.pathname === '/uc' && u.searchParams.get('id')));
+        if (gdId) return fetch ? this.gdrive(gdId) : true;
         const emb = this.embed(u);
         if (emb) return this.EMB + emb;
         // ВК и Telegram-CDN с картинками
@@ -16917,6 +16921,19 @@ const Lightbox = {
         const gd = host === 'drive.google.com' && (u.pathname.match(/\/file\/d\/([\w-]{10,})/) || (u.pathname === '/open' && [0, u.searchParams.get('id')]));
         if (gd && gd[1]) return `https://drive.google.com/file/d/${gd[1]}/preview`;
         return null;
+    },
+    // файл Google Диска: по странице файла понимаем, фото это или видео
+    gdrive(id) {
+        const key = 'gd:' + id;
+        if (this.cache.has(key)) return this.cache.get(key);
+        const p = (async () => {
+            const t = await this.gmText(`https://drive.google.com/file/d/${id}/view`);
+            const vid = /"video\/[a-z0-9.+-]+"|og:type["'][^>]+video|itemprop=["']duration/i.test(t);
+            if (t && !vid) return `https://drive.google.com/thumbnail?id=${id}&sz=w2400`;
+            return this.EMB + `https://drive.google.com/file/d/${id}/preview`;
+        })();
+        this.cache.set(key, p);
+        return p;
     },
     YADISK: /^(disk\.yandex\.[a-z]+|disk\.360\.yandex\.[a-z]+|yadi\.sk)$/,
     // запрос JSON через расширение (у сайтов нет CORS для форума)
@@ -17150,7 +17167,7 @@ const Lightbox = {
                     // сайт сразу отдал саму картинку
                     if (!m && /content-type:\s*image\//i.test(r.responseHeaders || '')) return resolve(r.finalUrl || url);
                     try {
-                        resolve(m ? new URL(m[1].replace(/&amp;/g, '&'), r.finalUrl || url).href : null);
+                        resolve(m ? this.full(new URL(m[1].replace(/&amp;/g, '&'), r.finalUrl || url).href) : null);
                     } catch {
                         resolve(null);
                     }
@@ -17164,10 +17181,34 @@ const Lightbox = {
         return p;
     },
 
+    // картинка со страницы хостинга в полном размере, а не уменьшенная копия
+    full(src) {
+        try {
+            const u = new URL(src);
+            // Google Фото: размер задан хвостом «=w600-h315-p-k»
+            if (/(^|\.)googleusercontent\.com$/i.test(u.hostname) && /^\/(pw|p)\//.test(u.pathname)) return u.href.replace(/=[\w-]*$/, '') + '=w2400';
+            // Chevereto (radikal.host, freeimage и др.): «фото.md.jpg» / «фото.th.jpg» — уменьшенные, без них — оригинал
+            if (/\.(md|th)\.(jpe?g|png|webp|gif)$/i.test(u.pathname)) u.pathname = u.pathname.replace(/\.(md|th)\.(jpe?g|png|webp|gif)$/i, '.$2');
+            return u.href;
+        } catch {
+            return src;
+        }
+    },
     links(post) {
         return [...post.querySelectorAll('a[href]')].filter(a => !a.closest('.message-signature') && (a.dataset.vdImg || this.resolve(this.url(a), false)));
     },
 
+    // фото поста без повторов: одна и та же ссылка в тексте и в карточке — одно фото
+    openList(post, a) {
+        const urls = [];
+        this.links(post).forEach(x => {
+            const u = this.url(x);
+            if (!urls.includes(u)) urls.push(u);
+        });
+        const me = this.url(a);
+        if (!urls.includes(me)) urls.unshift(me);
+        this.open(urls, Math.max(0, urls.indexOf(me)));
+    },
     // перейти по ссылке так, как просили (новая вкладка или эта), минуя страницу-предупреждение форума
     go(a, href) {
         if (a.target === '_blank' || a.closest('.bbWrapper')) window.open(href, '_blank', 'noopener');
@@ -17178,7 +17219,13 @@ const Lightbox = {
             'click',
             e => {
                 if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-                const a = e.target.closest && e.target.closest(this.SEL);
+                let a = e.target.closest && e.target.closest(this.SEL);
+                // карточка ссылки (превью сайта): нажатие на картинку или текст карточки — как на её ссылку,
+                // иначе телефон открывает приложение (Google Фото) или сайт
+                if (!a && e.target.closest) {
+                    const card = e.target.closest('.bbCodeBlock--unfurl');
+                    if (card) a = card.querySelector('a.fauxBlockLink-blockLink[href], a[href]');
+                }
                 if (!a || a.closest('.fr-box')) return;
                 const st = Settings.get();
                 const ext = this.external(this.url(a));
@@ -17188,8 +17235,7 @@ const Lightbox = {
                 if (st.imgPreview && this.resolve(this.url(a), false) && !a.closest('.message-signature')) {
                     e.preventDefault();
                     e.stopImmediatePropagation();
-                    const list = this.links(post);
-                    this.open(list.map(x => this.url(x)), Math.max(0, list.indexOf(a)));
+                    this.openList(post, a);
                     return;
                 }
                 if (!ext) return;
@@ -17210,8 +17256,7 @@ const Lightbox = {
                     if (img) {
                         a.dataset.vdImg = img;
                         this.mark();
-                        const list = this.links(post);
-                        this.open(list.map(x => this.url(x)), Math.max(0, list.indexOf(a)));
+                        this.openList(post, a);
                     } else this.go(a, st.skipLeave ? real : a.href);
                 });
             },
@@ -17247,6 +17292,28 @@ const Lightbox = {
                 });
             });
         }
+        // вставка Imgur (фрейм с фото): нажатие открывает просмотр, а не сайт Imgur
+        document.querySelectorAll('iframe.imgur-embed-iframe-pub, .bbWrapper iframe[src*="imgur.com/"]').forEach(f => {
+            if (f.dataset.vdImgur || f.closest('.fr-box, .message-signature')) return;
+            const m = String(f.src || '').match(/imgur\.com\/((?:a\/|gallery\/)?[A-Za-z0-9]{5,10})\/embed/);
+            if (!m) return;
+            f.dataset.vdImgur = '1';
+            const box = f.parentElement;
+            if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+            const cover = document.createElement('div');
+            cover.className = 'vd-imgur-cover';
+            cover.title = 'Быстрый просмотр';
+            cover.style.cssText = `position:absolute;left:${f.offsetLeft}px;top:${f.offsetTop}px;width:${f.offsetWidth}px;height:${f.offsetHeight}px;cursor:zoom-in;z-index:2`;
+            new ResizeObserver(() => Object.assign(cover.style, { left: f.offsetLeft + 'px', top: f.offsetTop + 'px', width: f.offsetWidth + 'px', height: f.offsetHeight + 'px' })).observe(f);
+            cover.addEventListener('click', e => {
+                if (!Settings.get().imgPreview) return;
+                e.preventDefault();
+                e.stopPropagation();
+                this.open(['https://imgur.com/' + m[1]], 0);
+            });
+            box.appendChild(cover);
+        });
+        document.querySelectorAll('.vd-imgur-cover').forEach(c => (c.style.display = on ? '' : 'none'));
         document.querySelectorAll(this.SEL).forEach(a => {
             const want = on && !a.closest('.fr-box, .message-signature') && !a.querySelector('img') && !!(a.dataset.vdImg || this.resolve(this.url(a), false));
             if (want && !a.classList.contains('vd-imglink')) {
@@ -17855,6 +17922,29 @@ const Lightbox = {
     // хостинг просит пройти проверку браузера: открыть ссылку, а по возвращении на вкладку — загрузить снова
     checkPage(href, token) {
         const msg = this.$('.msg');
+        // сначала сами: страница открывается во вкладке на фоне, браузер проходит проверку, вкладка закрывается
+        this.autoChecked = this.autoChecked || new Set();
+        if (typeof GM_openInTab === 'function' && !this.autoChecked.has(href)) {
+            this.autoChecked.add(href);
+            msg.style.display = '';
+            msg.innerHTML = '<div class="spin"></div><div style="margin-top:12px;font-size:13px;opacity:.85">Сайт проверяет браузер — прохожу проверку…</div>';
+            let tab = null;
+            try {
+                tab = GM_openInTab(href, { active: false, insert: true, setParent: true });
+            } catch {
+                tab = null;
+            }
+            setTimeout(() => {
+                try {
+                    if (tab && tab.close) tab.close();
+                } catch {
+                    /* вкладку уже закрыли */
+                }
+                this.cache.delete(href);
+                if (token === this.token && this.img) this.show();
+            }, 7000);
+            return;
+        }
         msg.style.display = '';
         msg.innerHTML = 'Сайт проверяет браузер.<br>Открой ссылку один раз — потом фото будет видно здесь.<br><br>';
         const b = document.createElement('button');
@@ -18305,6 +18395,16 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.95',
+        [
+            'Просмотр фото: карточки ссылок (Google Фото и др.) открываются в просмотре, а не в приложении',
+            'Вставки Imgur открываются в просмотре',
+            'Одна и та же ссылка в тексте и в карточке — одно фото, без лишнего пролистывания',
+            'Google Диск: фото показывается картинкой, видео — плеером',
+            'Radikal: проверку браузера скрипт проходит сам во вкладке на фоне; фото в полном качестве'
+        ]
+    ],
     [
         '1.11.94',
         ['Обновления VERDICT теперь приходят с сервера VERDICT, а не с GitHub']
