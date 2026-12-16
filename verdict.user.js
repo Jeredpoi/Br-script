@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.97
+// @version      1.11.98
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.97', // подставляет build.sh из @version
+    version: '1.11.98', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -16884,6 +16884,9 @@ const Lightbox = {
             return 'https://i.imgur.com' + u.pathname + '.png';
         if (host === 'i.imgur.com' || /(^|\.)(discordapp|discord)\.(com|net)$/.test(host) && /\/attachments\//.test(u.pathname))
             return u.href;
+        // Fotora: на странице загрузки — баннеры сайта, а фото лежат на s.fotora.ru (их бывает несколько)
+        if (/^(www\.)?fotora\.ru$/.test(host) && /^\/uploaded/.test(u.pathname) && u.searchParams.get('ID')) return fetch ? this.album(u.href).then(l => l[0] || null) : true;
+        if (/^s\.fotora\.ru$/.test(host)) return u.href;
         if (this.PAGES.test(host) && u.pathname.length > 1) return fetch ? this.fromPage(u.href) : true;
         return null;
     },
@@ -17023,6 +17026,7 @@ const Lightbox = {
         if (h === 'imgur.com' && /^\/(a|gallery)\/[\w-]+/.test(u.pathname)) return 'imgur';
         if (/^ibb\.co(\.com)?$/.test(h) && /^\/album\//.test(u.pathname)) return 'ibb';
         // Yapx не разворачиваем: на его странице кроме своих фото — чужие («похожие», реклама), не отличить
+        if (h === 'fotora.ru' && /^\/uploaded/.test(u.pathname) && u.searchParams.get('ID')) return 'fotora';
         if (h === 'photos.app.goo.gl' || (h === 'photos.google.com' && /^\/(share|album)\//.test(u.pathname))) return 'gphotos';
         return '';
     },
@@ -17064,6 +17068,8 @@ const Lightbox = {
                 return cap(uniq(out.map(([i, e]) => (/mp4|gifv/.test(e) ? this.VID + `https://i.imgur.com/${i}.mp4` : `https://i.imgur.com/${i}.${e}`))));
             }
             const t = await this.gmText(base);
+            // Fotora: фото загрузки — с s.fotora.ru (ссылка «скачать все» и сами картинки)
+            if (kind === 'fotora') return cap(uniq([...t.matchAll(/https:\/\/s\.fotora\.ru\/[\w-]+\.(?:jpe?g|png|gif|webp)/gi)].map(m => m[0])));
             if (kind === 'ibb') {
                 // только данные самого альбома (в них «url» каждого фото); картинки со страницы не берём — там бывают чужие
                 const list = [...t.matchAll(/"url"\s*:\s*"(https?:\\?\/\\?\/i\.ibb\.co[^"]+)"/g)].map(m => m[1].replace(/\\\//g, '/'));
@@ -17181,7 +17187,7 @@ const Lightbox = {
                         t.match(/<meta[^>]+(?:name|property)=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)/i) ||
                         t.match(/<link[^>]+rel=["']image_src["'][^>]+href=["']([^"']+)/i) ||
                         // файлообменник без og:image: первая картинка-файл на странице
-                        [...t.matchAll(/<img[^>]+src=["']([^"']+\.(?:png|jpe?g|gif|webp)(?:\?[^"']*)?)["']/gi)].find(x => !/logo|sprite|icon|avatar|banner|favicon/i.test(x[1]));
+                        [...t.matchAll(/<img[^>]+src=["']([^"']+\.(?:png|jpe?g|gif|webp)(?:\?[^"']*)?)["']/gi)].find(x => !/logo|sprite|icon|avatar|banner|favicon|wp-content\/themes/i.test(x[1]));
                     // сайт сразу отдал саму картинку
                     if (!m && /content-type:\s*image\//i.test(r.responseHeaders || '')) return resolve(r.finalUrl || url);
                     try {
@@ -18413,6 +18419,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.98',
+        ['Просмотр фото: Fotora — открываются сами фото, а не баннер сайта; несколько фото листаются']
+    ],
     [
         '1.11.97',
         ['Просмотр фото: если хостинг не открывается, фото грузится через сервер VERDICT']
