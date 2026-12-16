@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12
+// @version      1.12.1
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12', // подставляет build.sh из @version
+    version: '1.12.1', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -12297,41 +12297,62 @@ const QNav = {
     COUNT_TTL: 5 * 60e3,
     badge(list) {
         if (!Settings.get().qnav.counts) return '';
-        const c = Store.get('qncount', {}) || {};
+        const c = Store.get('qncount2', {}) || {};
         let n = 0,
+            r = 0,
+            old = 0,
             more = false,
-            known = false;
+            known = false,
+            court = false;
         list.forEach(i => {
-            const x = c[this.path(i.url)];
+            const p = this.path(i.url),
+                x = c[p];
             if (!x) return;
             known = true;
-            n += x.n;
+            n += x.n || 0;
+            r += x.r || 0;
+            if (x.old && (!old || x.old < old)) old = x.old;
             more = more || x.more;
+            court = court || Waits.isComplaints(p) || Waits.isComplaints(i.name);
         });
-        if (!known) return '';
+        // ждущих нет — числа нет
+        if (!known || !n) return '';
         const t = n + (more ? '+' : '');
-        return `<span class="vd-qn-n${n ? ' hot' : ''}" title="Открытых тем, ждут ответа: ${t}">${t}</span>`;
+        const ms = old ? Date.now() - old : 0;
+        // у жалоб цвет — по самой старой ждущей: срок 2 суток
+        const lvl = court && old ? (ms >= Waits.DEADLINE ? ' late' : ms >= Waits.DEADLINE / 2 ? ' warn' : '') : '';
+        const tip = `Ждут ответа: ${t}` + (r ? ` · на рассмотрении: ${r}` : '') + (old ? ` · самой старой ${Age.text(ms)}` : '');
+        return `<span class="vd-qn-n hot${lvl}" title="${tip}">${t}</span>`;
     },
-    // открытые и не закреплённые темы на странице списка
+    // очередь раздела на странице списка: ждут ответа (с самой старой), на рассмотрении
     countIn(doc, at = Date.now()) {
-        const rows = [...doc.querySelectorAll('.structItem--thread')].filter(
-            r =>
-                !r.closest('.structItemContainer-group--sticky') &&
-                !r.classList.contains('structItem--sticky') &&
-                !r.querySelector('.structItem-status--locked, .structItem-status--sticky')
-        );
+        let n = 0,
+            r = 0,
+            old = 0,
+            open = 0;
+        const rows = [...doc.querySelectorAll('.structItem--thread')];
+        rows.forEach(row => {
+            const k = Waits.kind(row);
+            const sticky = row.closest('.structItemContainer-group--sticky') || row.classList.contains('structItem--sticky');
+            if (!sticky && k === 'wait') open++;
+            if (k === 'rev') r++;
+            if (k !== 'wait') return;
+            n++;
+            const c = Waits.created(row);
+            if (c && (!old || c < old)) old = c;
+        });
         const all = doc.querySelectorAll(
             '.structItemContainer-group:not(.structItemContainer-group--sticky) .structItem--thread, .js-threadList .structItem--thread'
         ).length;
         const paged = !!doc.querySelector('.pageNav-page:not(.pageNav-page--current), .pageNav-jump--next');
-        // все темы первой страницы открыты, а страниц больше — значит, открытых ещё больше
-        return { n: rows.length, more: paged && rows.length > 0 && rows.length >= all, at };
+        // вся первая страница ждёт, а страниц больше — значит, ждущих ещё больше
+        return { n, r, old, more: paged && open > 0 && open >= all, at };
     },
     async refreshCounts() {
         if (!Settings.get().qnav.counts || this._counting || document.hidden) return;
         this._counting = true;
         try {
-            const c = Object.assign({}, Store.get('qncount', {}) || {});
+            const c = Object.assign({}, Store.get('qncount2', {}) || {});
             // время начала обхода: по нему следующий тик точно увидит запись устаревшей
             const started = Date.now();
             const paths = [...new Set(this.items().map(i => this.path(i.url)))].filter(p => /\/forums\//.test(p));
@@ -12358,7 +12379,7 @@ const QNav = {
             // чужие и удалённые разделы не храним
             Object.keys(c).forEach(k => paths.includes(k) || delete c[k]);
             if (changed) {
-                Store.set('qncount', c);
+                Store.set('qncount2', c);
                 const bar = document.getElementById('vd-qnav');
                 if (bar) this.render(bar);
             }
@@ -12836,6 +12857,39 @@ const MoveDlg = {
     }
 };
 
+// статус темы в списке раздела по префиксу: ждёт ответа, на рассмотрении или уже решена.
+// «На рассмотрении» форум закрепляет и закрывает — по замку и закреплению статус не определить
+const Waits = {
+    DONE: /одобрено|отказано|закрыто|рассмотрено|решено|реализовано|проверено/i,
+    // передано выше по должности — не в очереди раздела
+    UP: /администратор|специалист|команде проекта|руководств/i,
+    REVIEW: /на рассмотрении/i,
+    // срок рассмотрения жалоб — 2 суток
+    DEADLINE: 48 * 3600e3,
+    kind(row) {
+        if (row.querySelector('.structItem-status--deleted') || row.classList.contains('is-deleted')) return null;
+        const l = row.querySelector('.structItem-title .label');
+        const t = l ? l.textContent.trim() : '';
+        if (this.REVIEW.test(t)) return 'rev';
+        if (this.DONE.test(t) || this.UP.test(t)) return null;
+        if (row.querySelector('.structItem-status--locked')) return null;
+        return 'wait';
+    },
+    created(row) {
+        const t = row.querySelector('.structItem-startDate time[data-time], .structItem-startDate time[datetime]');
+        return t ? Age.created(t) : 0;
+    },
+    // раздел жалоб: по названию в адресе или в крошках
+    isComplaints(pathOrTitle) {
+        let x = String(pathOrTitle || '');
+        try {
+            x = decodeURIComponent(x);
+        } catch {
+            /* как есть */
+        }
+        return /жалоб/i.test(x);
+    }
+};
 // возраст темы рядом с датой создания: «6д 9ч»; чем дольше тема ждёт, тем заметнее метка
 const Age = {
     text(ms) {
@@ -12848,13 +12902,15 @@ const Age = {
     },
     level(ms) {
         const h = ms / 3600000;
-        return h < 12 ? 'ok' : h < 48 ? 'warn' : 'late';
+        // срок рассмотрения 2 суток: первые сутки спокойно, вторые — пора, дальше просрочено
+        return h < 24 ? 'ok' : h < 48 ? 'warn' : 'late';
     },
     // дата создания: в списке тем и в шапке открытой темы
     targets() {
         const out = [];
         document.querySelectorAll('.structItem--thread').forEach(row => {
-            if (row.querySelector('.structItem-status--locked')) return;
+            // только темы в очереди: ждут ответа или на рассмотрении (решённые и переданные выше — без метки)
+            if (!Waits.kind(row)) return;
             const t = row.querySelector('.structItem-startDate time[data-time], .structItem-startDate time[datetime]');
             if (t) out.push([t, t.closest('.structItem-startDate')]);
         });
@@ -12894,7 +12950,7 @@ const Age = {
             if (b.dataset.t === txt) return;
             b.dataset.t = txt;
             b.dataset.l = this.level(ms);
-            const lvl = { ok: 'свежая', warn: 'ждёт больше 12 часов', late: 'ждёт больше 2 суток' }[b.dataset.l];
+            const lvl = { ok: 'свежая', warn: 'ждёт больше суток', late: 'срок 2 суток прошёл' }[b.dataset.l];
             b.title = `С создания темы прошло ${txt} — ${lvl}. Кольцо заполняется за двое суток ожидания`;
             // кольцо заполняется за двое суток ожидания
             const pct = Math.max(4, Math.min(100, Math.round((ms / (48 * 3600e3)) * 100)));
@@ -12906,6 +12962,69 @@ const Age = {
         if (this._t) return;
         this._t = setInterval(() => document.hidden || this.draw(), 60000);
         Bus.on('settings', () => this.draw());
+    }
+};
+
+// полоса очереди над списком тем в разделе жалоб: сколько ждёт, на рассмотрении, просрочено; клик — подсветить эти темы
+const WaitBar = {
+    start() {
+        this.draw();
+        if (this._t) return;
+        this._t = setInterval(() => document.hidden || this.draw(), 60000);
+        Bus.on('settings', () => this.draw());
+    },
+    draw() {
+        const list = document.querySelector('.js-threadList, .structItemContainer');
+        const crumbs = [...document.querySelectorAll('.p-breadcrumbs, .p-title-value')].map(e => e.textContent).join(' ');
+        const old = document.getElementById('vd-waitbar');
+        if (!list || !Settings.get().threadAge || !(Waits.isComplaints(location.pathname) || Waits.isComplaints(crumbs))) {
+            if (old) old.remove();
+            return;
+        }
+        const now = Date.now(),
+            cnt = { wait: 0, rev: 0, late: 0 };
+        document.querySelectorAll('.structItem--thread').forEach(row => {
+            const k = Waits.kind(row);
+            const late = k && now - Waits.created(row) >= Waits.DEADLINE && Waits.created(row) > 0;
+            row.dataset.vdQ = k ? k + (late ? ' late' : '') : '';
+            if (k) cnt[k]++;
+            if (late) cnt.late++;
+        });
+        const chips = [
+            ['wait', 'Ждут ответа', cnt.wait],
+            ['rev', 'На рассмотрении', cnt.rev],
+            ['late', 'Просрочено', cnt.late]
+        ].filter(c => c[2]);
+        if (!chips.length) {
+            if (old) old.remove();
+            document.body.removeAttribute('data-vd-wf');
+            return;
+        }
+        const bar = old || document.createElement('div');
+        bar.id = 'vd-waitbar';
+        const on = document.body.dataset.vdWf || '';
+        const html = chips.map(([k, nm, n]) => `<button type="button" class="vd-wb vd-wb--${k}${on === k ? ' on' : ''}" data-k="${k}">${nm}<b>${n}</b></button>`).join('');
+        if (bar.dataset.h !== html) {
+            bar.dataset.h = html;
+            bar.innerHTML = html;
+        }
+        if (!old) {
+            bar.onclick = e => {
+                const b = e.target.closest('.vd-wb');
+                if (!b) return;
+                const k = document.body.dataset.vdWf === b.dataset.k ? '' : b.dataset.k;
+                if (k) document.body.dataset.vdWf = k;
+                else document.body.removeAttribute('data-vd-wf');
+                this.draw();
+            };
+            const block = list.closest('.block') || list;
+            block.parentNode.insertBefore(bar, block);
+        }
+        // выбранного вида больше нет — снимаем подсветку
+        if (on && !chips.some(c => c[0] === on)) {
+            document.body.removeAttribute('data-vd-wf');
+            this.draw();
+        }
     }
 };
 
@@ -18927,6 +19046,14 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.12.1',
+        [
+            'Жалобы: над списком тем раздела — «Ждут ответа», «На рассмотрении», «Просрочено»; клик подсвечивает эти темы',
+            'Быстрая навигация: число — только темы, которые ждут ответа (решённые и переданные выше не считаются, закреплённые «Ожидание» считаются); цвет по самой старой — жёлтый после суток, красный после 2 суток',
+            'Возраст темы: только у тем в очереди, включая «На рассмотрении»; срок рассмотрения — 2 суток'
+        ]
+    ],
+    [
         '1.12',
         [
             'Просмотр фото: альбомы Imgur листаются правильно — каждое фото своё, а не одна обложка',
@@ -19736,6 +19863,20 @@ const BASE_CSS = `
 .vd-age-ring .bg { stroke: color-mix(in srgb, var(--c) 22%, transparent); }
 .vd-age-ring .fg { stroke: var(--c); stroke-linecap: round; transition: stroke-dasharray .6s ease; }
 @media (prefers-reduced-motion: reduce) { .vd-age[data-l="late"] { animation: none; } }
+/* очередь раздела жалоб над списком тем */
+#vd-waitbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.vd-wb { --c: color-mix(in srgb, var(--vd-acc, #e5484d) 60%, #fff); display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 12px; border-radius: 999px; cursor: pointer;
+  font: 700 12px/1 inherit; color: #e8eaef; background: color-mix(in srgb, var(--vd-block, #1b1d24) 70%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  transition: background .2s, border-color .2s, transform .15s; }
+.vd-wb b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 11px; color: #fff; background: color-mix(in srgb, var(--c) 55%, transparent); }
+.vd-wb:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
+.vd-wb:active { transform: scale(.96); }
+.vd-wb.on { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
+.vd-wb--rev { --c: #4f8dff; } .vd-wb--late { --c: #ff4d4f; }
+body[data-vd-wf] .structItem--thread { transition: opacity .25s; }
+body[data-vd-wf="wait"] .structItem--thread:not([data-vd-q~="wait"]),
+body[data-vd-wf="rev"] .structItem--thread:not([data-vd-q~="rev"]),
+body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: .28; }
 .structItem-parts > li.vd-age::before, .listInline--bullet > li.vd-age::before { content: none !important; display: none !important; }
 /* форум разрешает пунктам строки сжиматься (min-width:0): метка не должна ужиматься уже своего текста */
 .vd-age { flex: none !important; min-width: max-content !important; max-width: none !important; overflow: visible !important; text-overflow: clip !important; box-sizing: border-box; }
@@ -19783,6 +19924,8 @@ const BASE_CSS = `
 .vd-qn-car { opacity: .6; font-size: 10px; }
 .vd-qn .vd-qn-n { margin-left: 2px; }
 .vd-qn-n.hot { background: color-mix(in srgb, var(--vd-acc, #e5484d) 75%, transparent); color: #fff; font-weight: 700; }
+.vd-qn-n.hot.warn { background: #d89a1e; color: #1a1205; }
+.vd-qn-n.hot.late { background: #e5484d; color: #fff; box-shadow: 0 0 0 2px rgba(229,72,77,.3); }
 #vd-qnav-menu a { display: flex !important; align-items: center; justify-content: space-between; gap: 14px; }
 .vd-qn.vd-qn-sq { position: relative; justify-content: center; margin-right: 6px; min-width: 30px; padding: 0 6px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .vd-qnav--top .vd-qn.vd-qn-sq, .vd-qnav--sub .vd-qn.vd-qn-sq { min-width: 24px; padding: 0 5px; }
@@ -20419,7 +20562,7 @@ function boot() {
         idle(
             () => {
                 // каждая часть отдельно: ошибка в одной не выключает остальные (просмотр фото, «Что нового»…)
-                [Age, Nicks, NickColors, Lightbox, WhatsNew, Mojibake].forEach(m => {
+                [Age, WaitBar, Nicks, NickColors, Lightbox, WhatsNew, Mojibake].forEach(m => {
                     try {
                         m.start();
                     } catch (err) {
