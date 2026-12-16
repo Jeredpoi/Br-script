@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.98
+// @version      1.12
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.98', // подставляет build.sh из @version
+    version: '1.12', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -405,7 +405,9 @@ const Settings = {
 const Scrolling = { on: false, _t: 0, subs: [], set(v) { this.on = v; document.documentElement.classList.toggle('vd-scrolling', v); this.subs.forEach(f => { try { f(v); } catch { /* ignore */ } }); } };
 addEventListener(
     'scroll',
-    () => {
+    e => {
+        // прокрутка самой страницы, не полосы чипов или быстрой навигации: иначе клики по ним глохли бы на 160 мс
+        if (e.target !== document && e.target !== document.scrollingElement && e.target !== document.documentElement) return;
         if (!Scrolling.on) Scrolling.set(true);
         clearTimeout(Scrolling._t);
         Scrolling._t = setTimeout(() => Scrolling.set(false), 160);
@@ -9149,7 +9151,7 @@ textarea.inp { width: 100%; resize: vertical; font: inherit; }
 * { box-sizing: border-box; }
 :host, .v-root {
   --acc: #e5484d; --acc2: #e5484d; --acc-a: rgba(229,72,77,.16);
-  transition: --acc .8s ease, --acc2 .8s ease;
+  transition: --acc 1.2s cubic-bezier(.4,0,.2,1), --acc2 1.2s cubic-bezier(.4,0,.2,1);
   --bg: color-mix(in srgb, var(--acc) 4%, rgba(11,12,16,.9));
   --bg-2: color-mix(in srgb, var(--acc) 3%, #111217);
   --bg-3: color-mix(in srgb, var(--acc) 4%, #181a21);
@@ -9195,6 +9197,20 @@ input, textarea, select { font: inherit; color: var(--tx); }
 .chip .cnt { color: var(--tx-3); font-size: 10.5px; font-weight: 700; margin-left: -2px; }
 .chip .down { color: var(--tx-3); margin-left: -3px; }
 .chip.ghost { background: none; border-style: dashed; }
+.chip:active, .hint:active, .icon-btn:active, .pill:active { transform: scale(.95); transition-duration: .08s; }
+.icon-btn { transition: background .15s, color .15s, transform .18s var(--ease); }
+.icon-btn:hover { transform: translateY(-1px); }
+.hint { transition: background .18s, transform .18s var(--ease); }
+/* панель появляется мягко: чипы и подсказки — лесенкой */
+.bar-row > .verdicts > .chip, .hints > .hint { animation: vd-in .32s var(--ease) backwards; }
+.bar-row > .verdicts > .chip:nth-child(2), .hints > .hint:nth-child(2) { animation-delay: .03s; }
+.bar-row > .verdicts > .chip:nth-child(3), .hints > .hint:nth-child(3) { animation-delay: .06s; }
+.bar-row > .verdicts > .chip:nth-child(4), .hints > .hint:nth-child(4) { animation-delay: .09s; }
+.bar-row > .verdicts > .chip:nth-child(5), .hints > .hint:nth-child(5) { animation-delay: .12s; }
+.bar-row > .verdicts > .chip:nth-child(n+6), .hints > .hint:nth-child(n+6) { animation-delay: .15s; }
+.bar.still .chip, .bar.still .hint { animation: none; }
+@keyframes vd-in { from { opacity: 0; transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) { .chip, .hint, .icon-btn, .pill { animation: none !important; transition: none !important; } }
 .hints { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .hint { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 5px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); color: var(--tx); background: color-mix(in srgb, var(--c) 9%, transparent); font-size: 12px; font-weight: 650; transition: background .15s; }
 .hint:hover { background: color-mix(in srgb, var(--c) 20%, transparent); }
@@ -9239,6 +9255,15 @@ input, textarea, select { font: inherit; color: var(--tx); }
   .bar-row > .verdicts.less { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
   .bar-row > .verdicts.less.more { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 76px), transparent calc(100% - 30px), #000 calc(100% - 30px)); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 76px), transparent calc(100% - 30px), #000 calc(100% - 30px)); }
   .verdicts.more .vmore { display: grid; }
+}
+/* узкая панель (телефон): иконки — своей строкой сверху, вердикты — на всю ширину под ними */
+@container (max-width: 460px) {
+  .bar-row:has(> .tools) { flex-wrap: wrap; row-gap: 6px; }
+  .bar-row > .tools { order: -1; flex: 1 0 100%; justify-content: flex-end; padding-left: 0; }
+  .bar-row > .verdicts { flex: 1 0 100%; min-width: 0; }
+}
+@media (pointer: coarse) {
+  .tools .icon-btn { min-width: 38px; min-height: 38px; }
 }
 /* сенсорный экран: ряд листается пальцем — без кнопки «›» поверх чипов, только мягкое затухание у края */
 @media (hover: none) {
@@ -9390,6 +9415,17 @@ input, textarea, select { font: inherit; color: var(--tx); }
 .modal { width: min(980px, 100%); height: min(680px, 86vh); display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg-2) calc(var(--ui-alpha, .96) * 100%), transparent); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); border-radius: 18px; box-shadow: var(--sh); overflow: hidden; animation: pop .2s var(--ease); }
 .modal.sm { width: min(820px, 100%); height: auto; max-height: 88vh; }
 .modal.pal { width: min(760px, 100%); height: auto; }
+/* окно «Что нового» */
+.wn .wn-v + .wn-v { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.wn .wn-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
+.wn ul { margin: 0; padding: 0 0 0 18px; }
+.wn li { margin: 0 0 7px; line-height: 1.5; color: var(--tx); }
+.wn li::marker { color: var(--acc); }
+.wn li b { font-weight: 700; }
+.wn-old { margin-top: 14px; }
+.wn-old summary { cursor: pointer; color: var(--tx-2); font-size: 12.5px; font-weight: 650; padding: 6px 0; }
+.wn-old summary:hover { color: var(--tx); }
+.wn-old[open] summary { margin-bottom: 10px; }
 .m-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .m-title { font-weight: 800; font-size: 14px; }
 .m-sub { color: var(--tx-3); font-size: 11.5px; }
@@ -9435,7 +9471,7 @@ select.inp { width: auto; min-width: 180px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 14px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid var(--line); font-weight: 700; font-size: 12px; transition: background .15s, filter .15s, transform .15s; white-space: nowrap; }
 .btn:hover { background: rgba(255,255,255,.1); }
 .btn:active { transform: translateY(1px); }
-.btn.pri { background: linear-gradient(140deg, var(--acc), color-mix(in srgb, var(--acc2) 82%, #000)); border-color: transparent; color: #fff; box-shadow: 0 8px 20px -10px var(--acc); }
+.btn.pri { background: linear-gradient(140deg, var(--acc), color-mix(in oklab, var(--acc), color-mix(in srgb, var(--acc2) 82%, #000)) 50%, color-mix(in srgb, var(--acc2) 82%, #000)); border-color: transparent; color: #fff; box-shadow: 0 8px 20px -10px var(--acc); }
 .btn.pri:hover { filter: brightness(1.12); }
 .btn.ghost { background: none; }
 .btn.danger:hover { background: rgba(229,72,77,.15); color: #ff8a8d; }
@@ -9493,6 +9529,9 @@ input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var
 .about b { color: var(--tx); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 8px; border-radius: 999px; border: 1px solid var(--line-2); font-weight: 650; font-size: 12px; color: var(--tx-2); }
+.pill { transition: background .15s, border-color .15s, color .15s, transform .15s, opacity .15s; }
+.pill:hover:not(.on) { background: rgba(255,255,255,.05); border-color: color-mix(in srgb, var(--acc) 35%, var(--line-2)); color: var(--tx); }
+.pill:disabled { opacity: .5; pointer-events: none; }
 .pill.on { border-color: color-mix(in srgb, var(--c, var(--acc)) 60%, transparent); background: color-mix(in srgb, var(--c, var(--acc)) 14%, transparent); color: var(--tx); }
 .hero { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 14px; margin-bottom: 18px; background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 55%), rgba(255,255,255,.025); border: 1px solid var(--line); }
 .hero .big { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: var(--acc-a); color: var(--acc); flex: none; }
@@ -9620,6 +9659,340 @@ const Colors = {
         return !(s.colors || {})[k];
     }
 };
+// цвета темы по картинке фона: самый заметный яркий оттенок — акцент, второй отличный по тону — второй цвет;
+// оба выводятся в светлоту, читаемую на тёмном стекле
+const ColorPick = {
+    hex(h, s, l) {
+        const f = n => {
+            const k = (n + h / 30) % 12,
+                a = s * Math.min(l, 1 - l);
+            return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+                .toString(16)
+                .padStart(2, '0');
+        };
+        return '#' + f(0) + f(8) + f(4);
+    },
+    // картинка с другого сайта: через GM, иначе холст «испорчен» и пиксели не прочитать
+    blobUrl(src) {
+        return new Promise(res => {
+            if (/^(data|blob):/.test(src) || typeof GM_xmlhttpRequest !== 'function') return res(src);
+            GM_xmlhttpRequest({
+                method: 'GET',
+                url: src,
+                responseType: 'blob',
+                timeout: 12000,
+                onload: r => res(r.status < 400 && r.response ? URL.createObjectURL(r.response) : ''),
+                onerror: () => res(''),
+                ontimeout: () => res('')
+            });
+        });
+    },
+    // пиксели картинки 72×72 (null — не прочитать)
+    async pixels(src) {
+        const url = await this.blobUrl(src);
+        if (!url) return null;
+        const img = await new Promise(res => {
+            const i = new Image();
+            i.onload = () => res(i);
+            i.onerror = () => res(null);
+            i.src = url;
+        });
+        if (url.startsWith('blob:') && url !== src) setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return img ? this.draw72(img) : null;
+    },
+    draw72(src) {
+        try {
+            const cv = document.createElement('canvas');
+            cv.width = cv.height = 72;
+            const g = cv.getContext('2d', { willReadFrequently: true });
+            g.drawImage(src, 0, 0, 72, 72);
+            const d = g.getImageData(0, 0, 72, 72).data;
+            // холст ещё не нарисован (прозрачный) или кадр чёрный — палитра от нулей была бы неверной
+            let al = 0,
+                v = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                al += d[i + 3];
+                v += d[i] + d[i + 1] + d[i + 2];
+            }
+            return al > 0 && v > d.length ? d : null;
+        } catch {
+            return null;
+        }
+    },
+    async fromImage(src) {
+        const px = await this.pixels(src);
+        return px ? this.scheme(px) : null;
+    },
+    // текущий фон на экране: живой холст, кадр ролика или картинка слоя
+    async fromWall() {
+        const wall = document.getElementById('vd-wall');
+        const layers = wall ? [...wall.querySelectorAll('.vd-wl')] : [];
+        const top = layers[layers.length - 1];
+        if (!top) return null;
+        const cv = top.querySelector('canvas');
+        let px = cv && cv.width ? this.draw72(cv) : null;
+        if (!px) {
+            const v = top.querySelector('video');
+            if (v && v.readyState >= 2) px = this.draw72(v);
+        }
+        if (!px) {
+            const m = /url\(["']?(.+?)["']?\)$/.exec(top.style.backgroundImage || '');
+            if (m) px = await this.pixels(m[1].replace(/%22/g, '"'));
+        }
+        return px ? this.scheme(px) : null;
+    },
+    lum(hex) {
+        const n = parseInt(String(hex).slice(1, 7), 16),
+            f = v => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+    },
+    contrast(a, b) {
+        const x = this.lum(a),
+            y = this.lum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    },
+    hueOf(hex) {
+        const n = parseInt(String(hex).slice(1, 7), 16),
+            r = (n >> 16) / 255,
+            g = ((n >> 8) & 255) / 255,
+            b = (n & 255) / 255,
+            mx = Math.max(r, g, b),
+            d = mx - Math.min(r, g, b);
+        if (d < 0.02) return 0;
+        const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        return (h * 60 + 360) % 360;
+    },
+    satOf(hex) {
+        const n = parseInt(String(hex).slice(1, 7), 16),
+            r = (n >> 16) / 255,
+            g = ((n >> 8) & 255) / 255,
+            b = (n & 255) / 255,
+            mx = Math.max(r, g, b),
+            mn = Math.min(r, g, b),
+            l = (mx + mn) / 2;
+        return mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1));
+    },
+    // светлее (dir 1) или темнее (dir -1), пока не наберётся нужный контраст с фоном
+    fit(h, s, l, bg, need, dir) {
+        let c = this.hex(h, s, l);
+        for (let i = 0; i < 40 && this.contrast(c, bg) < need; i++) {
+            l = Math.max(0.05, Math.min(0.95, l + dir * 0.02));
+            c = this.hex(h, s, l);
+        }
+        return c;
+    },
+    // вся палитра: акценты по самым заметным тонам картинки, шапка — по верхней полосе кадра, блоки — по общему настроению,
+    // ссылки — отдельным читаемым тоном, кнопки — с белым текстом читаемо; затемнение фона — по яркости и пестроте картинки.
+    // px = null — только от акцента (гармония без картинки)
+    scheme(px, accent) {
+        const DARK = '#0c0d12';
+        let acc, acc2, mood, topC, dim, glass, gray = false;
+        if (px) {
+            const p = this.pick(px);
+            gray = !!p.gray;
+            acc = p.accent;
+            acc2 = p.accent2;
+            // средний цвет кадра и верхней четверти, средняя яркость и пестрота
+            let R = 0,
+                G = 0,
+                B = 0,
+                tR = 0,
+                tG = 0,
+                tB = 0,
+                tn = 0,
+                L = 0,
+                L2 = 0,
+                edge = 0;
+            const n = px.length / 4;
+            for (let i = 0; i < px.length; i += 4) {
+                const y = 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
+                R += px[i];
+                G += px[i + 1];
+                B += px[i + 2];
+                L += y;
+                L2 += y * y;
+                if (i / 4 < 72 * 18) {
+                    tR += px[i];
+                    tG += px[i + 1];
+                    tB += px[i + 2];
+                    tn++;
+                }
+                if ((i / 4) % 72) edge += Math.abs(y - (0.2126 * px[i - 4] + 0.7152 * px[i - 3] + 0.0722 * px[i - 2]));
+            }
+            const hx = (r, g, b) => '#' + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+            mood = hx(R / n, G / n, B / n);
+            topC = hx(tR / tn, tG / tn, tB / tn);
+            const mean = L / n / 255,
+                sd = Math.sqrt(Math.max(0, L2 / n - (L / n) ** 2)) / 255,
+                busy = Math.min(1, edge / n / 255 / 0.12);
+            // светлая или пёстрая картинка — сильнее затемнение и плотнее стекло, чтобы текст читался
+            dim = Math.round(Math.min(0.8, Math.max(0.2, 0.12 + mean * 0.75 + sd * 0.3 + busy * 0.18)) * 100) / 100;
+            glass = Math.round(Math.min(0.7, Math.max(0.25, 0.22 + mean * 0.35 + busy * 0.25)) * 100) / 100;
+        } else {
+            acc = accent;
+            const h = this.hueOf(accent);
+            acc2 = this.hex((h + 32) % 360, 0.75, 0.66);
+            mood = topC = accent;
+        }
+        const h1 = this.hueOf(acc);
+        // второй тон далеко по кругу (оранжевый → бирюзовый) — берём соседний в ту же сторону: градиенты перетекают, а не ломаются
+        let h2 = this.hueOf(acc2);
+        {
+            const dd = ((h2 - h1 + 540) % 360) - 180;
+            if (Math.abs(dd) > 80) {
+                h2 = (h1 + Math.sign(dd) * 40 + 360) % 360;
+                // в кислый жёлто-зелёный не уходим — тогда в другую сторону
+                if (h2 > 60 && h2 < 150 && !(h1 > 60 && h1 < 150)) h2 = (h1 - Math.sign(dd) * 40 + 360) % 360;
+            }
+        }
+        // акцент — читаемым текстом на тёмном стекле
+        // серая картинка — серебро без выдуманного цвета
+        const S = gray ? 0.1 : 0.85;
+        acc = this.fit(h1, S, 0.6, DARK, 4.5, 1);
+        if (gray) acc2 = this.hex(h2, 0.06, 0.6);
+        // кнопка: белая надпись читается; жёлтый с белым выходит болотным — кнопка янтарная
+        const bh = h1 > 44 && h1 < 80 ? 36 : h1;
+        const btn = this.fit(bh, gray ? 0.08 : 0.8, 0.55, '#ffffff', 3.6, -1);
+        // второй цвет — конец градиента кнопок: белая надпись читается и на нём, а на тёмном он всё ещё виден
+        {
+            const s2 = Math.min(0.75, Math.max(gray ? 0.06 : 0.18, this.satOf(acc2)));
+            let l2 = 0.62;
+            acc2 = this.hex(h2, s2, l2);
+            while (this.contrast('#ffffff', acc2) < 2.6 && l2 > 0.4) acc2 = this.hex(h2, s2, (l2 -= 0.02));
+        }
+        // ссылки: синий, если он не сливается с акцентами, иначе тон напротив акцента
+        const far = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+        let lh = 205;
+        if (far(lh, h1) < 40 || far(lh, h2) < 25) lh = far((h1 + 180) % 360, h2) < 30 ? (h1 + 150) % 360 : (h1 + 180) % 360;
+        const links = this.fit(lh, 0.85, 0.68, DARK, 6, 1);
+        // поверхности: почти чёрные с оттенком сцены (шапка — верх кадра)
+        // бесцветная сцена (ночь, бетон) — оттенок акцента, но слабее
+        const tint = (c, k) => (this.satOf(c) < 0.12 ? [this.hueOf(acc), k * 0.6] : [this.hueOf(c), k]);
+        const [hh, kh] = tint(topC, 0.14),
+            [bh2, kb] = tint(mood, 0.1);
+        const header = Colors.mix('#0a0b10', this.hex(hh, gray ? 0.05 : 0.55, 0.45), kh);
+        const blocks = Colors.mix('#0b0c11', this.hex(bh2, gray ? 0.05 : 0.5, 0.45), kb);
+        const out = { accent: acc, accent2: acc2, colors: { accent2: acc2, header, blocks, buttons: btn, links } };
+        if (dim != null) Object.assign(out, { dim, glass });
+        return out;
+    },
+    pick(px) {
+        const BINS = 36,
+            w = new Float64Array(BINS),
+            hx = new Float64Array(BINS),
+            hy = new Float64Array(BINS);
+        let vivid = 0,
+            n = 0;
+        for (let i = 0; i < px.length; i += 4) {
+            const r = px[i] / 255,
+                gg = px[i + 1] / 255,
+                b = px[i + 2] / 255;
+            const mx = Math.max(r, gg, b),
+                mn = Math.min(r, gg, b),
+                l = (mx + mn) / 2,
+                d = mx - mn;
+            n++;
+            if (d < 0.08 || l < 0.1 || l > 0.95) continue;
+            const s = d / (1 - Math.abs(2 * l - 1));
+            if (s < 0.22) continue;
+            let h = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
+            h = (h * 60 + 360) % 360;
+            // центр кадра и светлые насыщенные точки весят больше: это то, что видно глазу
+            const p = i / 4,
+                x = (p % 72) / 72 - 0.5,
+                y = Math.floor(p / 72) / 72 - 0.5;
+            const wt = s * s * (0.4 + l) * (1.2 - Math.hypot(x, y));
+            const k = Math.floor(h / (360 / BINS)) % BINS;
+            w[k] += wt;
+            hx[k] += Math.cos((h * Math.PI) / 180) * wt;
+            hy[k] += Math.sin((h * Math.PI) / 180) * wt;
+            vivid++;
+        }
+        // мало цветных точек — фото почти серое: спокойные серебристые цвета
+        if (vivid < n * 0.008) return { accent: '#d0d3da', accent2: '#8b8f9a', gray: true };
+        // сглаживаем соседние ячейки, чтобы один оттенок не делился на два пика
+        const sm = [...w].map((v, k) => v + 0.5 * (w[(k + 1) % BINS] + w[(k + BINS - 1) % BINS]));
+        const hue = k => {
+            let X = 0,
+                Y = 0;
+            for (const j of [k - 1, k, k + 1]) {
+                const m = (j + BINS) % BINS;
+                X += hx[m];
+                Y += hy[m];
+            }
+            return ((Math.atan2(Y, X) * 180) / Math.PI + 360) % 360;
+        };
+        // жёлто-зелёные выходят кислыми при той же светлоте — им чуть меньше насыщенности
+        const tone = h => [/* s */ h > 68 && h < 170 ? 0.62 : 0.85, /* l */ h > 200 && h < 290 ? 0.68 : 0.62];
+        const order = sm.map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]);
+        const h1 = hue(order[0][1]);
+        const dist = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+        const sec = order.find(([v, k]) => v > order[0][0] * 0.18 && dist(hue(k), h1) >= 35);
+        // второго заметного тона нет — соседний оттенок, теплее или холоднее
+        // второго заметного тона нет — серебро с оттенком акцента (как у машин: красный + металл)
+        if (!sec) return { accent: this.hex(h1, ...tone(h1)), accent2: this.hex(h1, 0.16, 0.8) };
+        const h2 = hue(sec[1]);
+        const [s1, l1] = tone(h1),
+            [s2, l2] = tone(h2);
+        return { accent: this.hex(h1, s1, l1), accent2: this.hex(h2, s2 * 0.9, l2 + 0.06) };
+    }
+};
+// цвета ников групп форума (#0000FF, #191919, тёмно-фиолетовый…) на тёмных темах не читаются: поднимаем яркость, оттенок тот же
+const NickColors = {
+    start() {
+        // при выключенной теме форум в своих цветах — ники не трогаем
+        if (Settings.get().theme.enabled === false) return;
+        if (document.readyState !== 'complete') addEventListener('load', () => this.start(), { once: true });
+        if (document.getElementById('vd-nickfix')) return;
+        const out = [];
+        for (const sh of document.styleSheets) {
+            let rules;
+            try {
+                rules = sh.cssRules;
+            } catch {
+                continue;
+            }
+            for (const r of rules || []) {
+                if (!r.selectorText || !/\.username--style\d+/.test(r.selectorText) || !r.style.color) continue;
+                if (/text/.test(r.style.backgroundClip || r.style.webkitBackgroundClip || '')) continue;
+                const c = this.lift(r.style.color);
+                if (c) out.push(`${r.selectorText} { color: ${c} !important; }`);
+            }
+        }
+        if (!out.length) return;
+        const st = document.createElement('style');
+        st.id = 'vd-nickfix';
+        st.textContent = out.join('\n');
+        document.head.appendChild(st);
+    },
+    lum(r, g, b) {
+        const f = v => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    },
+    // null — цвет и так виден
+    lift(css) {
+        const m = String(css).match(/\d+(\.\d+)?/g);
+        if (!m || m.length < 3) return null;
+        let [r, g, b] = m.slice(0, 3).map(Number);
+        if (this.lum(r, g, b) >= 0.2) return null;
+        r /= 255;
+        g /= 255;
+        b /= 255;
+        const mx = Math.max(r, g, b),
+            mn = Math.min(r, g, b),
+            d = mx - mn;
+        if (d < 0.08) return '#c9ccd4';
+        let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h = (h * 60 + 360) % 360;
+        // светлее, пока не станет читаемым на тёмном (синему нужно больше)
+        for (let l = 0.55; l <= 0.86; l += 0.03) {
+            const hx = ColorPick.hex(h, 0.9, l),
+                n = parseInt(hx.slice(1), 16);
+            if (this.lum(n >> 16, (n >> 8) & 255, n & 255) >= 0.3) return hx;
+        }
+        return ColorPick.hex(h, 0.9, 0.86);
+    }
+};
 function forumCss(s) {
     const t = s.theme,
         a = s.accent,
@@ -9642,7 +10015,7 @@ function forumCss(s) {
     return `
 :root { --vd-acc: ${a}; --vd-acc2: ${C('accent2')}; --vd-head: ${C('header')}; --vd-block: ${C('blocks')}; --vd-border: ${C('border')}; --vd-btn: ${C('buttons')}; --vd-link: ${C('links')};
   --vd-glass: color-mix(in srgb, var(--vd-block) ${glass}%, transparent); --vd-line: color-mix(in srgb, var(--vd-border) ${Colors.auto(s, 'border') ? 9 : 40}%, transparent);
-  --vd-edge: ${g ? 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--vd-acc) 70%, transparent) 30%, color-mix(in srgb, var(--vd-acc2) 70%, transparent) 70%, transparent)' : 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--vd-acc) 60%, transparent), transparent)'}; }
+  --vd-edge: ${g ? 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--vd-acc) 70%, transparent) 30%, color-mix(in srgb, color-mix(in oklab, var(--vd-acc), var(--vd-acc2)) 70%, transparent) 50%, color-mix(in srgb, var(--vd-acc2) 70%, transparent) 70%, transparent)' : 'linear-gradient(90deg, transparent, color-mix(in srgb, var(--vd-acc) 60%, transparent), transparent)'}; }
 #vd-wall::after { content: ""; position: absolute; inset: 0; z-index: 2; background: linear-gradient(180deg, rgba(5,6,9,${Math.min(0.95, t.dim + 0.1)}), rgba(5,6,9,${t.dim}) 30%, rgba(5,6,9,${Math.min(0.95, t.dim + 0.15)})); }
 ${t.grain ? `#vd-wall::before { content: ""; position: absolute; inset: 0; z-index: 3; opacity: .07; background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }` : ''}
 /* тёмная подложка под фоном: пока картинка проявляется, не мелькает белое полотно браузера */
@@ -9779,7 +10152,7 @@ html { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--vd-acc) 
 }
 .button:hover, .pageNav-page:hover, .pageNav-jump:hover { background: rgba(255,255,255,.11) !important; transform: translateY(-1px); }
 .button--primary, .button.button--cta, .pageNav-page--current, .pageNav-page.pageNav-page--current {
-  background: ${g ? 'linear-gradient(135deg, var(--vd-btn), var(--vd-acc2))' : 'var(--vd-btn)'} !important; border-color: transparent !important; color: #fff !important;
+  background: ${g ? 'linear-gradient(135deg, var(--vd-btn), color-mix(in oklab, var(--vd-btn) 55%, var(--vd-acc2)) 50%, var(--vd-acc2))' : 'var(--vd-btn)'} !important; border-color: transparent !important; color: #fff !important;
   box-shadow: 0 10px 24px -10px var(--vd-btn) !important;
 }
 .input, .fr-box, .fr-toolbar, textarea.input, select.input, .inputGroup .input {
@@ -9863,6 +10236,37 @@ ${
 .node-icon i, .message-avatar .avatar, .memberHeader-avatar .avatar { box-shadow: none !important; }`
         : ''
 }
+/* статус темы («нельзя размещать новые ответы»), пометки удалённого/скрытого, «Новое» у разделов */
+.blockStatus { background: var(--vd-glass) !important; border: 1px solid var(--vd-line) !important; border-left: 3px solid var(--vd-acc) !important; border-radius: 12px !important; color: #e4e6eb !important; padding: 11px 4px !important; ${blockBlur} }
+.blockStatus-message::before { color: var(--vd-acc) !important; }
+.messageNotice { background: color-mix(in srgb, var(--vd-acc) 8%, rgba(8,9,13,.45)) !important; border: 1px solid var(--vd-line) !important; border-left: 3px solid var(--vd-acc) !important; border-radius: 10px !important; color: #d6d8de !important; }
+.messageNotice a { color: inherit !important; text-decoration: underline; }
+.uix_newIndicator { background: color-mix(in srgb, var(--vd-acc) 26%, rgba(12,13,17,.55)) !important; color: color-mix(in srgb, var(--vd-acc) 35%, #fff) !important; border: 1px solid color-mix(in srgb, var(--vd-acc) 55%, transparent) !important; border-radius: 999px !important; padding: 0 8px !important; font-weight: 700 !important; }
+/* «1 из 2» в ленте: тёмный текст форума на тёмном */
+.pageNavSimple-el { border-radius: 8px !important; color: #e4e6eb !important; }
+.pageNavSimple-el--prev, .pageNavSimple-el--next { background: rgba(255,255,255,.06) !important; border: 1px solid var(--vd-line) !important; }
+.pageNavSimple-el--current { background: transparent !important; }
+/* «Поделиться» — текст не прилипает к краю карточки */
+.shareButtons { padding: 12px 16px !important; }
+/* формы (настройки, поиск, создание темы, переписка): серая колонка подписей и полоса кнопки «Сохранить» */
+.formRow > dt { background: color-mix(in srgb, var(--vd-acc) 5%, rgba(255,255,255,.025)) !important; border-color: var(--vd-line) !important; }
+.formRow.formRow--fullWidth > dt, .menu .formRow > dt, .menu-content .formRow > dt { background: none !important; }
+.formSubmitRow-bar { background: color-mix(in srgb, var(--vd-block) 72%, transparent) !important; border-top-color: var(--vd-line) !important; }
+.formSubmitRow.is-sticky .formSubmitRow-bar { background: color-mix(in srgb, var(--vd-block) 94%, #05060a) !important; }
+/* таблицы (смайлы, списки), строки реакций, шапка профиля без своей обложки, нижняя строка подвала */
+.dataList-row--header .dataList-cell { background: color-mix(in srgb, var(--vd-acc) 12%, rgba(8,9,13,.4)) !important; border-bottom-color: var(--vd-line) !important; color: #f1f2f5 !important; }
+.dataList-row:hover:not(.dataList-row--header):not(.dataList-row--noHover) { background: color-mix(in srgb, var(--vd-acc) 7%, transparent) !important; }
+.dataList-cell--alt, .dataList-cell--action { background: rgba(255,255,255,.035) !important; }
+.dataList-cell--action:hover, .dataList-cell--link.dataList-cell--alt:hover { background: color-mix(in srgb, var(--vd-acc) 12%, transparent) !important; }
+.message-responseRow { background: rgba(255,255,255,.035) !important; border-color: var(--vd-line) !important; }
+.memberHeader-main.memberProfileBanner { background-color: color-mix(in srgb, var(--vd-acc) 10%, rgba(8,9,13,.45)) !important; }
+.p-footer-copyrightRow { background: rgba(5,6,9,.55) !important; border-top-color: var(--vd-line) !important; }
+/* номера страниц в строке темы («15 16 17»): серые плашки форума с полупрозрачностью — читаемые пилюли темы */
+.structItem-pageJump a { background: rgba(255,255,255,.06) !important; border: 1px solid var(--vd-line) !important; border-radius: 6px !important; color: #c9ccd4 !important; opacity: .85 !important; padding: 0 5px !important; }
+.structItem-pageJump a:hover { background: color-mix(in srgb, var(--vd-acc) 18%, transparent) !important; color: #fff !important; opacity: 1 !important; }
+/* круглая плавающая кнопка «Ответить» / «Создать тему» на телефоне (общее скругление кнопок её квадратило) */
+.uix_fabBar .p-title-pageAction .button { border-radius: 50% !important; }
+
 /* подвал */
 .p-footer { border-top: 1px solid var(--vd-line) !important; border-radius: 0 !important; background-image: var(--vd-edge) !important; background-size: 100% 1px !important; background-repeat: no-repeat !important; }
 `;
@@ -10496,7 +10900,7 @@ class ReplyBar {
         const packs = this.packs();
         const s = Settings.get();
         // «Показать» в теме запоминается: в длинных темах (обмен баллов и т.п.) прав модератора нет, а отвечать надо
-        const forcedHere = (Store.get('forceThreads', []) || []).includes(Page.threadBase());
+        const forcedHere = [].concat(Store.get('forceThreads', []) || []).includes(Page.threadBase());
         this.blocked = s.permCheck && !this.forced && !forcedHere && !Page.canModerate();
         if (this.blocked) {
             this.host.classList.remove('vd-docked');
@@ -10506,7 +10910,7 @@ class ReplyBar {
             if (rb) rb.onclick = () => Reports.open(this.form, undefined, this);
             this.root.querySelector('[data-a="force"]').onclick = () => {
                 this.forced = true;
-                const list = (Store.get('forceThreads', []) || []).filter(x => x !== Page.threadBase());
+                const list = [].concat(Store.get('forceThreads', []) || []).filter(x => x !== Page.threadBase());
                 list.push(Page.threadBase());
                 Store.set('forceThreads', list.slice(-300));
                 this.render();
@@ -10528,7 +10932,7 @@ class ReplyBar {
         const fwChip = `<button class="chip" data-g="forward" style="--c:#3aa0ff" title="Префикс темы: статус или передача — без ответа"><span class="vic" style="--c:#3aa0ff">${icon('tag', 13)}</span>Префикс${icon('down', 12).replace('class="vi"', 'class="vi down"')}</button>`;
         const docked = Settings.get().barStyle !== 'card';
         this.host.classList.toggle('vd-docked', docked);
-        this.root.innerHTML = `<div class="bar ${docked ? 'docked' : 'edge'}">
+        this.root.innerHTML = `<div class="bar ${docked ? 'docked' : 'edge'}${this._shownAt && performance.now() - this._shownAt > 900 ? ' still' : ''}">
             <div class="bar-row">
               <div class="verdicts">
               ${PRIMARY.filter(v => Access.verdictVisible(v))
@@ -10549,6 +10953,8 @@ class ReplyBar {
             </div>
             <div class="bar-row hints-row"></div>
         </div>`;
+        // лесенка чипов играет при первом показе; повторные отрисовки в первые мгновения её не обрывают
+        this._shownAt = this._shownAt || performance.now();
         this.renderHints();
         // узкая панель: вердикты прокручиваются вбок — показываем край и «›», пока справа есть ещё чипы
         const vs = this.root.querySelector('.verdicts');
@@ -12549,13 +12955,15 @@ const CAT_FALLBACK = {
     sky: ['stars', 1005],
     abstract: ['smoke', 1003],
     cars: ['nightroad', 1907],
-    dev: ['relief', 2000]
+    dev: ['relief', 2000],
+    fire: ['synth', 1001]
 };
 const THEME_CATS = [
     ['storm', 'Гроза', 'storm'],
     ['city', 'Ночной город', 'moon'],
     ['neon', 'Неон и дождь', 'cloud'],
     ['sky', 'Небо и звёзды', 'star'],
+    ['fire', 'Закаты и огни', 'sun'],
     ['abstract', 'Абстракция', 'palette'],
     ['cars', 'Машины', 'bolt'],
     ['esport', 'Киберспорт', 'star'],
@@ -12610,6 +13018,13 @@ const THEME_PRESETS = [
     vd('city', 'Токийская башня', 20061, '#ff7a45', '#ffd27a'),
     vd('city', 'Ночной залив', 4455, '#7cc4ff', '#ffd27a'),
     vd('city', 'Улица в огнях', 20077, '#ffb454', '#7cc4ff', { was: 'F-iQE69s2ac' }),
+    vd('city', 'Город с высоты', 27707, '#f0ac4c', '#6fd1ec'),
+    vd('city', 'Мост в огнях', 27724, '#f0554c', '#ecd26f'),
+    vd('city', 'Лазеры над рекой', 27694, '#4ccbf0', '#c4d0d4'),
+    vd('city', 'Огни побережья', 27666, '#f0954c', '#8ab2ef'),
+    vd('city', 'Сумерки над городом', 27749, '#f0a74c', '#d4cdc4'),
+    vd('city', 'Триумфальная арка', 4023, '#f0ac4c', '#d4cdc4'),
+    vd('city', 'Лас-Вегас', 4144, '#ffc24c', '#ff6a8a'),
 
     vd('neon', 'Дождливая ночь', 4331, '#c56bff', '#3ad1ff', { was: 'uZA3P4sA3tM' }),
     vd('neon', 'Дождь на стекле', 2846, '#ffb454', '#ff4d4d', { dim: 0.45, was: 'Imvn4PWHPcQ' }),
@@ -12620,6 +13035,9 @@ const THEME_PRESETS = [
     vd('neon', 'Капли на асфальте', 27704, '#9db4ff', '#ffd27a', { was: 'Q8gsXy6C2g0' }),
     vd('neon', 'Красный неон', 35644, '#ff2d55', '#ff7a90'),
     vd('neon', 'Неоновый тоннель', 35327, '#d04bff', '#3ad1ff'),
+    vd('neon', 'Карусель огней', 4097, '#6875f3', '#ec8e6f'),
+    vd('neon', 'Фонарь в переулке', 4109, '#ff6a3d', '#f0c14c'),
+    vd('neon', 'Мокрая ночь', 27750, '#f05a4c', '#8aafef'),
 
     vd('sky', 'Сияние над озером', 4037, '#3ddc97', '#a3ff6b', { was: 'B-vjWtZLC9g' }),
     vd('sky', 'Сияние в лесу', 4034, '#b6ff5c', '#3ddc97'),
@@ -12630,10 +13048,20 @@ const THEME_PRESETS = [
     vd('sky', 'Галактика', 1610, '#d6deff', '#8fb6ff'),
     vd('sky', 'Туманность', 30889, '#ffd6a5', '#7cc4ff'),
     vd('sky', 'Луна', 4433, '#d6deff', '#ffd6a5'),
+    vd('sky', 'Кровавая луна', 4080, '#ff5a4c', '#8ab2ef'),
+    vd('sky', 'Звёздное небо', 4124, '#6896f3', '#c4c9d4'),
+    vd('sky', 'Зарево в горах', 4040, '#f08e4c', '#8ab2ef'),
     vd('sky', 'Звёзды над озером', 1704, '#7cc4ff', '#ffd6a5', { was: 'uj-w-v7OFT4' }),
     gn('sky', 'Луна над пиками', 'peaks', 3405, '#7fd6d0', '#cfeff0', 'none', { was: 'qNXhVgRfU0E' }),
     gn('sky', 'Млечный путь', 'milkyway', 3403, '#ffcf96', '#8fb6ff', 'fireflies'),
     gn('sky', 'Космос', 'cosmos', 1005, '#5fa8d3', '#c58af9', 'none'),
+
+    vd('fire', 'Салют', 4151, '#f0a54c', '#ff5a7a'),
+    vd('fire', 'Салют над пляжем', 4155, '#f0a14c', '#8ab2ef'),
+    vd('fire', 'Костёр', 25247, '#ff8a3d', '#ffd27a'),
+    vd('fire', 'Закат над морем', 4119, '#f0924c', '#ffd6a5'),
+    vd('fire', 'Солнце за тучей', 27697, '#f08f4c', '#c58af9'),
+    vd('fire', 'Золотая вода', 27753, '#f0984c', '#ffd27a'),
 
     gn('abstract', 'Рельеф', 'relief', 2000, '#ff4d6d', '#5b7bd6', 'none', { star: true }),
     gn('abstract', 'Рельеф: изумруд', 'relief', 2002, '#2ec4b6', '#cbf3f0', 'none'),
@@ -12651,6 +13079,7 @@ const THEME_PRESETS = [
     vd('cars', 'Ночная поездка', 42039, '#ffb454', '#ff4d4d', { was: '0eGRcXpR2_g' }),
     vd('cars', 'Тоннель', 2026, '#ffd27a', '#ff7a45'),
     vd('cars', 'Ночное шоссе', 34562, '#c8cdd6', '#ff4d4d'),
+    vd('cars', 'Мотоцикл в тоннеле', 4136, '#f0a04c', '#c8cdd6'),
     px('cars', 'Nissan 370Z', 919073, '#ff5a3d', '#c8cdd6'),
     px('cars', 'Lamborghini Aventador SVJ', 8664302, '#c8cdd6', '#5ab0ff'),
     px('cars', 'Lamborghini в гараже', 8664298, '#5ab0ff', '#c8cdd6'),
@@ -13570,7 +13999,7 @@ const SettingsUI = {
         const C = k => Colors.get(s, k);
         pane.appendChild(
             U.h(`<div class="hero" style="display:block">
-            <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><b>Предпросмотр</b><span class="muted" style="font-size:11.5px">цвета меняются плавно</span></div>
+            <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><b>Предпросмотр</b></div>
             <div class="cprev">
               <div class="cp-head" style="background:${g ? `linear-gradient(90deg, ${C('header')}, color-mix(in srgb, ${C('header')} 82%, ${C('accent2')}))` : C('header')};border-bottom:2px solid transparent;border-image:${g ? `linear-gradient(90deg, transparent, ${s.accent}, ${C('accent2')}, transparent) 1` : 'none'}">ГЛАВНАЯ · <span style="color:${s.accent}">ФОРУМЫ</span> · ЧТО НОВОГО</div>
               <div class="cp-block" style="background:${C('blocks')};border-color:${Colors.auto(s, 'border') ? 'rgba(255,255,255,.08)' : C('border')}">
@@ -13583,6 +14012,22 @@ const SettingsUI = {
         const har = this.sec(pane, 'Быстрые сочетания от акцента');
         const hb = U.h(`<div class="chips"></div>`);
         const a = s.accent;
+        // умный подбор: вся палитра по фону на экране; без читаемого фона — гармония от акцента
+        const smart = U.h(`<button class="pill"><span style="width:26px;height:12px;border-radius:6px;background:linear-gradient(90deg, ${a}, ${C('accent2')}, ${C('links')})"></span>Под фон</button>`);
+        smart.onclick = async () => {
+            smart.disabled = true;
+            try {
+                const c = await ColorPick.fromWall().catch(() => null);
+                this.applyScheme(c || ColorPick.scheme(null, a));
+                toast(c ? 'Цвета подобраны под фон' : 'Фон не прочитать — цвета подобраны от акцента');
+            } finally {
+                smart.disabled = false;
+            }
+        };
+        hb.appendChild(smart);
+        const harm = U.h(`<button class="pill"><span style="width:26px;height:12px;border-radius:6px;background:linear-gradient(90deg, ${a}, ${hsl.rotate(a, 32)})"></span>Гармония</button>`);
+        harm.onclick = () => this.applyScheme(ColorPick.scheme(null, a));
+        hb.appendChild(harm);
         [
             ['Один цвет', { accent2: '' }],
             ['Соседний', { accent2: hsl.rotate(a, 35) }],
@@ -14042,6 +14487,7 @@ const SettingsUI = {
         Theme.apply();
         this.draw();
         toast('Видео поставлено фоном');
+        this.autoColors(YT_POSTER(v.id, false));
     },
     shrinkImage(src) {
         return new Promise(res => {
@@ -14136,6 +14582,27 @@ const SettingsUI = {
         Theme.apply();
         this.draw();
         toast('Фон добавлен');
+        this.autoColors(src);
+    },
+    // цвета под новый свой фон — по самой картинке (вся палитра + затемнение под яркость картинки)
+    async autoColors(src) {
+        const tok = (this._acTok = (this._acTok || 0) + 1);
+        const c = await ColorPick.fromImage(src);
+        // пока считали, добавили другое фото — его цвета важнее
+        if (!c || tok !== this._acTok) return;
+        this.applyScheme(c);
+    },
+    applyScheme(c) {
+        Settings.patch(x => {
+            x.accent = c.accent;
+            x.colors = Object.assign({ gradients: (x.colors || {}).gradients, border: '' }, c.colors);
+            if (c.dim != null) {
+                x.theme.dim = c.dim;
+                x.theme.glass = c.glass;
+            }
+        });
+        Theme.apply();
+        this.draw();
     },
 
     /* Автограф */
@@ -16193,6 +16660,11 @@ const Updater = {
         const back = () => {
             if (document.hidden) return;
             const at = Store.get('updAwait', 0);
+            // в поле ответа набран текст — не перезагружаем, иначе он пропадёт (обновится при следующем заходе)
+            const typed = [...document.querySelectorAll('.fr-element, textarea.input')].some(
+                el => el.offsetParent && (el.value || el.textContent || '').trim().length > 0
+            );
+            if (typed) return;
             if (at && Date.now() - at > 2500 && Date.now() - at < 30 * 60e3) {
                 document.removeEventListener('visibilitychange', back);
                 removeEventListener('focus', back);
@@ -16658,7 +17130,7 @@ const Lightbox = {
     // встроенный плеер сайта (YouTube, Rutube, VK, Google Диск): ссылка на его embed-страницу
     EMB: 'vdembed:',
     // страницы хостингов: картинку берём из og:image
-    PAGES: /^(?:www\.)?(prnt\.sc|prntscr\.com|ibb\.co|imgbb\.com|postimg\.cc|postimages\.org|yapx\.ru|imgur\.com|skr\.sh|gyazo\.com|iimg\.su|imgbox\.com|ibb\.co\.com|kili\.ru|1drv\.ms|onedrive\.live\.com|videovssylku\.ru|bedrive\.ru|screenapp\.io|imgfy\.ru|fotora\.ru|pixhost\.to|imagetwist\.com|freeimage\.host|imgchest\.com|lensdump\.com|pasteboard\.co|snipboard\.io|imgpile\.com|imagebam\.com|sendvid\.com|streamja\.com|plvideo\.ru|dzen\.ru|photos\.google\.com|imgbb\.ru|imgdb\.ru|youpic\.su|pic\.re|ltdfoto\.ru|radikal\.cloud|radikal\.ru|fastpic\.org|fastpic\.ru|joxi\.ru|joxi\.net|imageban\.ru|ipic\.su|funkyimg\.com|pixs\.ru|savepice\.ru|imgsh\.net|vfl\.ru|picshare\.ru|lightshot\.com|disk\.yandex\.ru|disk\.yandex\.com|yadi\.sk|cloud\.mail\.ru|photos\.app\.goo\.gl|ibb\.org|wertigo\.ru|radikal\.host)$/i,
+    PAGES: /^(?:www\.)?(prnt\.sc|prntscr\.com|ibb\.co|imgbb\.com|postimg\.cc|postimages\.org|yapx\.ru|imgur\.com|skr\.sh|gyazo\.com|iimg\.su|imgbox\.com|ibb\.co\.com|kili\.ru|1drv\.ms|onedrive\.live\.com|videovssylku\.ru|bedrive\.ru|screenapp\.io|imgfy\.ru|fotora\.ru|pixhost\.to|imagetwist\.com|freeimage\.host|imgchest\.com|lensdump\.com|pasteboard\.co|snipboard\.io|imgpile\.com|imagebam\.com|sendvid\.com|streamja\.com|plvideo\.ru|dzen\.ru|photos\.google\.com|imgbb\.ru|imgdb\.ru|youpic\.su|pic\.re|ltdfoto\.ru|radikal\.cloud|radikal\.ru|fastpic\.org|fastpic\.ru|joxi\.ru|joxi\.net|imageban\.ru|ipic\.su|funkyimg\.com|pixs\.ru|savepice\.ru|imgsh\.net|vfl\.ru|picshare\.ru|lightshot\.com|disk\.yandex\.ru|disk\.yandex\.com|yadi\.sk|cloud\.mail\.ru|photos\.app\.goo\.gl|ibb\.org|wertigo\.ru|radikal\.host|pixsafe\.online|pixsafe\.ru)$/i,
     // точно не фото — такие ссылки не проверяем
     NOT: /(^|\.)(vk\.com|vk\.ru|vkvideo\.ru|youtube\.com|youtu\.be|t\.me|telegram\.me|discord\.gg|twitch\.tv|tiktok\.com|ok\.ru|rutube\.ru|wikipedia\.org|blackrussia\.online|google\.com|github\.com|play\.google\.com|apps\.apple\.com)$/i,
     // ссылки в постах: обычный текст, карточки ссылок и разметка тем, где пост не в .bbWrapper
@@ -16734,6 +17206,8 @@ const Lightbox = {
                 method: 'HEAD',
                 url,
                 timeout: 3000,
+                // без куки модератора: чужой сайт видит только запрос заголовков
+                anonymous: true,
                 onload: r => {
                     const h = r.responseHeaders || '';
                     fin(/content-type:\s*image\//i.test(h) ? r.finalUrl || url : /content-type:\s*video\//i.test(h) ? this.VID + (r.finalUrl || url) : null);
@@ -16887,6 +17361,11 @@ const Lightbox = {
         // Fotora: на странице загрузки — баннеры сайта, а фото лежат на s.fotora.ru (их бывает несколько)
         if (/^(www\.)?fotora\.ru$/.test(host) && /^\/uploaded/.test(u.pathname) && u.searchParams.get('ID')) return fetch ? this.album(u.href).then(l => l[0] || null) : true;
         if (/^s\.fotora\.ru$/.test(host)) return u.href;
+        // альбом Imgur: первое фото самого альбома, не обложка со страницы (обложка — одна на всех местах)
+        if (/^(www\.)?imgur\.com$/.test(host) && /^\/(a|gallery)\/[\w-]+/.test(u.pathname))
+            return fetch ? this.album(u.href).then(l => l[0] || this.fromPage(u.href)) : true;
+        // Pixsafe: альбом /i/ID, файлы — на cdn.pixsafe.online/albums/ID/
+        if (/^(www\.)?pixsafe\.(online|ru)$/.test(host) && /^\/i\/[\w-]+/.test(u.pathname)) return fetch ? this.album(u.href).then(l => l[0] || null) : true;
         if (this.PAGES.test(host) && u.pathname.length > 1) return fetch ? this.fromPage(u.href) : true;
         return null;
     },
@@ -17027,6 +17506,7 @@ const Lightbox = {
         if (/^ibb\.co(\.com)?$/.test(h) && /^\/album\//.test(u.pathname)) return 'ibb';
         // Yapx не разворачиваем: на его странице кроме своих фото — чужие («похожие», реклама), не отличить
         if (h === 'fotora.ru' && /^\/uploaded/.test(u.pathname) && u.searchParams.get('ID')) return 'fotora';
+        if (/^pixsafe\.(online|ru)$/.test(h) && /^\/i\/[\w-]+/.test(u.pathname)) return 'pixsafe';
         if (h === 'photos.app.goo.gl' || (h === 'photos.google.com' && /^\/(share|album)\//.test(u.pathname))) return 'gphotos';
         return '';
     },
@@ -17059,9 +17539,30 @@ const Lightbox = {
                 return d && d._embedded && Array.isArray(d._embedded.items) ? d._embedded.items.map(x => this.yaPick(x)).filter(x => x && x !== this.VID) : [];
             }
             if (kind === 'imgur') {
-                const id = new URL(base).pathname.split('/')[2];
-                const t = (await this.gmText(`https://imgur.com/a/${id}/embed?pub=true`)) || (await this.gmText(base));
-                const found = [...t.matchAll(/i\.imgur\.com\/([A-Za-z0-9]{5,8})\.(jpe?g|png|gif|gifv|mp4|webp)/gi)].map(m => [m[1], m[2].toLowerCase()]);
+                // /gallery/Название-ID → ID (последний кусок после дефиса)
+                const id = new URL(base).pathname.split('/')[2].split('-').pop();
+                // список фото — в данных самой страницы альбома (вставка грузит их скриптом, в её HTML фото нет)
+                const page = await this.gmText(`https://imgur.com/a/${id}`);
+                const m = page.match(/window\.postDataJSON\s*=\s*"((?:[^"\\]|\\.)*)"/);
+                if (m) {
+                    try {
+                        const d = JSON.parse(JSON.parse('"' + m[1].replace(/\\'/g, "'") + '"'));
+                        const media = (d && d.media) || [];
+                        if (media.length)
+                            // настоящие данные альбома: без ограничения «больше 50 — лишнее» (uniq и так режет до 100)
+                            return (
+                                uniq(
+                                    media
+                                        .filter(x => x && /^[A-Za-z0-9]{5,8}$/.test(x.id))
+                                        .map(x => (/^\.?(mp4|gifv|webm)$/i.test(x.ext) || x.type === 'video' ? this.VID + `https://i.imgur.com/${x.id}.mp4` : `https://i.imgur.com/${x.id}.${String(x.ext || 'jpg').replace(/^\./, '').toLowerCase()}`))
+                                )
+                            );
+                    } catch {
+                        /* разбор не удался — ниже старый способ */
+                    }
+                }
+                const t = (await this.gmText(`https://imgur.com/a/${id}/embed?pub=true`)) || page;
+                const found = [...t.matchAll(/i\.imgur\.com\/([A-Za-z0-9]{5,8})\.(jpe?g|png|gifv|gif|mp4|webp)/gi)].map(m => [m[1], m[2].toLowerCase()]).filter(([i]) => i !== 'lumbar');
                 const ids = new Set(found.map(x => x[0]));
                 // превью imgur — тот же номер с буквой размера в конце (abcdefg → abcdefgs): их не берём
                 const out = found.filter(([i]) => !(i.length > 5 && ids.has(i.slice(0, -1)) && /[sbtmlhg]$/.test(i)));
@@ -17070,6 +17571,11 @@ const Lightbox = {
             const t = await this.gmText(base);
             // Fotora: фото загрузки — с s.fotora.ru (ссылка «скачать все» и сами картинки)
             if (kind === 'fotora') return cap(uniq([...t.matchAll(/https:\/\/s\.fotora\.ru\/[\w-]+\.(?:jpe?g|png|gif|webp)/gi)].map(m => m[0])));
+            if (kind === 'pixsafe') {
+                const id = new URL(base).pathname.split('/')[2];
+                const rx = new RegExp('https?:\\/\\/cdn\\.pixsafe\\.online\\/albums\\/' + id + '\\/[^"\'\\s<>?#]+\\.(?:jpe?g|png|gif|webp|mp4|webm|mov)', 'gi');
+                return cap(uniq([...t.replace(/\\\//g, '/').matchAll(rx)].map(m => (/\.(mp4|webm|mov)$/i.test(m[0]) ? this.VID + m[0] : m[0]))));
+            }
             if (kind === 'ibb') {
                 // только данные самого альбома (в них «url» каждого фото); картинки со страницы не берём — там бывают чужие
                 const list = [...t.matchAll(/"url"\s*:\s*"(https?:\\?\/\\?\/i\.ibb\.co[^"]+)"/g)].map(m => m[1].replace(/\\\//g, '/'));
@@ -17840,7 +18346,8 @@ const Lightbox = {
         this.img.removeAttribute('src');
         const token = (this.token = {});
         const el = [...document.querySelectorAll('a[data-vd-img]')].find(x => this.url(x) === href);
-        const src = (el && el.dataset.vdImg) || (await this.resolve(href)) || (await this.probe(this.real(href)));
+        // элемент альбома не нашёлся — не подставляем обложку альбома (иначе одно фото на всех местах)
+        const src = (el && el.dataset.vdImg) || (await this.resolve(href)) || (/#vdalb=\d+$/.test(href) ? null : await this.probe(this.real(href)));
         if (token !== this.token || !this.img) return;
         this.unvideo();
         if (!src && this.checks.has(href)) return this.checkPage(href, token);
@@ -18419,6 +18926,21 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12',
+        [
+            'Просмотр фото: альбомы Imgur листаются правильно — каждое фото своё, а не одна обложка',
+            'Просмотр фото: добавлен хостинг Pixsafe (альбомы и прямые ссылки)',
+            'Темы: +20 живых фонов — ночные города, неон, луна и звёзды, новая подборка «Закаты и огни»',
+            'Цвета: умный подбор всей палитры под фон — акценты, шапка, блоки, кнопки, ссылки и затемнение, с проверкой читаемости (кнопки «Под фон» и «Гармония»)',
+            'Цвета перетекают плавнее: градиенты без резких ступенек, смена темы — мягким переходом',
+            'Фон из YouTube: субтитры больше не включаются сами',
+            'Панель ответа на телефоне: иконки отдельной строкой, вердикты видны целиком, кнопки крупнее под палец',
+            'Плавные анимации: чипы панели появляются лесенкой, кнопки отзываются на нажатие',
+            'Весь форум в цветах темы: формы настроек и поиска, профиль, таблицы, статус темы — без серых плашек',
+            'Тёмно-синие и чёрные ники групп стали читаемыми на тёмных темах'
+        ]
+    ],
     [
         '1.11.98',
         ['Просмотр фото: Fotora — открываются сами фото, а не баннер сайта; несколько фото листаются']
@@ -19124,21 +19646,27 @@ const WhatsNew = {
     showAll() {
         this.show('', CHANGES);
     },
+    // одна версия: номер и список; «Раздел: текст» — раздел выделен
+    ver(v, items, cur) {
+        const li = t => {
+            const m = String(t).match(/^([^:]{3,40}):\s+(.+)$/);
+            return `<li>${m ? `<b>${U.esc(m[1])}.</b> ${U.esc(m[2].charAt(0).toUpperCase() + m[2].slice(1))}` : U.esc(t)}</li>`;
+        };
+        return `<div class="wn-v${cur ? ' cur' : ''}"><div class="wn-h"><b>${U.esc(v)}</b>${cur ? '<span class="pill on" style="height:20px;padding:0 8px;font-size:11px">сейчас</span>' : ''}</div><ul>${items.map(li).join('')}</ul></div>`;
+    },
     show(from, list, onClose) {
-        const body = list
-            .map(
-                ([v, items]) => `<div class="card" style="margin-bottom:10px"><b>Версия ${U.esc(v)}</b>
-                <ul style="margin:8px 0 0 18px;padding:0">${items.map(t => `<li style="margin:3px 0">${U.esc(t)}</li>`).join('')}</ul></div>`
-            )
-            .join('');
+        const [top, ...rest] = list;
+        const older = rest.length
+            ? `<details class="wn-old"><summary>Ещё ${rest.length} ${(n => (n % 10 === 1 && n % 100 !== 11 ? 'версия' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'версии' : 'версий'))(rest.length)}</summary>${rest.map(([v, items]) => this.ver(v, items)).join('')}</details>`
+            : '';
         const scrim = Layer.add(
             U.h(`<div class="scrim"><div class="modal sm" style="width:min(560px,100%)">
             <div class="m-head"><span class="vic" style="--c:var(--acc);width:34px;height:34px;border-radius:10px">${icon('logo', 18)}</span>
-              <div><div class="m-title">${from ? `VERDICT обновлён до ${U.esc(BRAND.version)}` : 'Что нового в VERDICT'}</div>
-                <div class="m-sub">${from ? `Было: ${U.esc(from)} · что нового` : 'все изменения по версиям, сверху новые'}</div></div>
+              <div><div class="m-title">${from ? `VERDICT ${U.esc(BRAND.version)}` : 'Что нового в VERDICT'}</div>
+                <div class="m-sub">${from ? `обновлён с ${U.esc(from)}` : 'все версии, сверху новые'}</div></div>
               <span style="flex:1"></span><button class="icon-btn" data-a="x">${icon('x')}</button></div>
-            <div class="pane">${body}
-              <div class="btns" style="margin-top:6px"><span style="flex:1"></span><button class="btn pri" data-a="ok">Понятно</button></div>
+            <div class="pane wn">${this.ver(top[0], top[1], !!from)}${older}
+              <div class="btns" style="margin-top:12px">${from ? '<button class="btn" data-a="all">Вся история</button>' : ''}<span style="flex:1"></span><button class="btn pri" data-a="ok">Понятно</button></div>
             </div></div></div>`)
         );
         const close = () => {
@@ -19148,6 +19676,12 @@ const WhatsNew = {
         scrim.vdOnClose = onClose;
         scrim.querySelector('[data-a="x"]').onclick = close;
         scrim.querySelector('[data-a="ok"]').onclick = close;
+        const all = scrim.querySelector('[data-a="all"]');
+        if (all)
+            all.onclick = () => {
+                close();
+                this.showAll();
+            };
         scrim.addEventListener('mousedown', e => e.target === scrim && close());
     }
 };
@@ -19176,7 +19710,7 @@ const Integrity = {
 
 // тема форума
 const BASE_CSS = `
-:root { transition: --vd-acc .8s ease, --vd-acc2 .8s ease, --vd-head .8s ease, --vd-block .8s ease, --vd-border .8s ease, --vd-btn .8s ease, --vd-link .8s ease; }
+:root { transition: --vd-acc 1.2s var(--vd-ease), --vd-acc2 1.2s var(--vd-ease), --vd-head 1.2s var(--vd-ease), --vd-block 1.2s var(--vd-ease), --vd-border 1.2s var(--vd-ease), --vd-btn 1.2s var(--vd-ease), --vd-link 1.2s var(--vd-ease); --vd-ease: cubic-bezier(.4,0,.2,1); }
 /* встроенная панель: редактор форума продолжается под ней без своего верхнего скругления */
 .vd-bar-host.vd-docked + .fr-box, .vd-bar-host.vd-docked + textarea { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; border-top-width: 0 !important; }
 .vd-bar-host.vd-docked + .fr-box .fr-toolbar { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
@@ -19489,6 +20023,9 @@ const Theme = {
                 playsinline: 1,
                 rel: 0,
                 iv_load_policy: 3,
+                // субтитры: YouTube включает их сам, если в аккаунте стоит «всегда показывать»
+                cc_load_policy: 0,
+                cc_lang_pref: 'none',
                 disablekb: 1,
                 fs: 0,
                 modestbranding: 1,
@@ -19571,7 +20108,13 @@ const Theme = {
             if (typeof info.currentTime === 'number') P.time = info.currentTime;
             if (typeof info.playerState === 'number' && info.playerState !== P.state) {
                 P.state = info.playerState;
-                if (P.state === 1) P.playingSince = performance.now();
+                if (P.state === 1) {
+                    P.playingSince = performance.now();
+                    // параметр выше аккаунт с «всегда показывать субтитры» перебивает — выгружаем модуль субтитров
+                    P.send('unloadModule', ['captions']);
+                    P.send('unloadModule', ['cc']);
+                    P.send('setOption', ['captions', 'track', {}]);
+                }
                 // текущий плеер встал (подгрузка, пауза) — прячем, пока YouTube рисует кнопки
                 else if (P === cur) cur.show(false);
                 if (P === cur && P.state === 2 && !document.hidden && !swapping) P.send('playVideo');
@@ -19876,7 +20419,7 @@ function boot() {
         idle(
             () => {
                 // каждая часть отдельно: ошибка в одной не выключает остальные (просмотр фото, «Что нового»…)
-                [Age, Nicks, Lightbox, WhatsNew, Mojibake].forEach(m => {
+                [Age, Nicks, NickColors, Lightbox, WhatsNew, Mojibake].forEach(m => {
                     try {
                         m.start();
                     } catch (err) {
