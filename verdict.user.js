@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.11.95
+// @version      1.11.96
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.11.95', // подставляет build.sh из @version
+    version: '1.11.96', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -10221,7 +10221,7 @@ const Picker = {
         node.style.left = Math.max(10, Math.min(rect.left, innerWidth - w - 10)) + 'px';
         node.style.top = top + 'px';
         anchor.classList.add('open');
-        this.cur = { node, anchor, focus: p.focus };
+        this.cur = { node, anchor, focus: p.focus, ax: rect.left, ay: rect.top, top, left: parseFloat(node.style.left) };
         this._openedAt = Date.now();
         // на телефоне фокус открыл бы клавиатуру, страница прокрутится и список сразу закроется
         if (this._focus && !this._touch) p.focus();
@@ -10243,8 +10243,20 @@ const Picker = {
         clearTimeout(this._t);
     }
 };
-// при прокрутке список закрывается, иначе он висит отдельно от кнопки
-addEventListener('scroll', () => Picker.cur && Date.now() - (Picker._openedAt || 0) > 600 && Picker.close(), { passive: true });
+// при прокрутке список едет вместе с кнопкой (раньше мог остаться висеть на месте); кнопка ушла с экрана — закрываем
+addEventListener(
+    'scroll',
+    () => {
+        const c = Picker.cur;
+        if (!c) return;
+        if (!c.anchor.isConnected) return Picker.close();
+        const r = c.anchor.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > innerHeight) return Picker.close();
+        c.node.style.top = c.top + (r.top - c.ay) + 'px';
+        c.node.style.left = c.left + (r.left - c.ax) + 'px';
+    },
+    { passive: true, capture: true }
+);
 addEventListener('pointerdown', e => (Picker._touch = e.pointerType === 'touch'), true);
 // клик мимо открытого списка закрывает его
 addEventListener(
@@ -18395,6 +18407,10 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.11.96',
+        ['Список ответов при наведении больше не остаётся висеть на месте при прокрутке — едет вместе с кнопкой']
+    ],
     [
         '1.11.95',
         [
