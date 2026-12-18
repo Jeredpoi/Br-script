@@ -290,6 +290,7 @@ const DEFAULT_SETTINGS = {
     hiddenItems: [], // ответы, скрытые кнопкой «глаз»
     autograph: { style: 'classic', custom: '', wish: -1 },
     threadAge: true, // сколько прошло с создания темы
+    motion: true, // плавные появления и отклик кнопок на форуме
     nickCopy: true, // ники Имя_Фамилия в постах подсвечены и копируются по клику
     imgPreview: true, // ссылки на фото открываются в окне быстрого просмотра
     move: { servers: '' }, // «Переместить темы»: какие серверы показывать («49, 12», «все»); пусто — сервер раздела
@@ -9984,6 +9985,41 @@ const NickColors = {
         return ColorPick.fit(ColorPick.hueOf(hx), Math.min(0.8, Math.max(0.5, sat)), l, DARK, 3.6, 1);
     }
 };
+// плавность интерфейса форума: короткое появление списков и постов при загрузке, отклик на нажатие, мягкие меню.
+// только transform и opacity (дёшево для видеокарты), без повторов; «уменьшить движение» в системе — без них
+const MOTION_CSS = `
+@keyframes vdmRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes vdmFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vdmPop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* разделы и темы — лесенкой, первые 12 */
+  .block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem { animation: vdmRise .34s cubic-bezier(.2,.8,.2,1) both; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(2) { animation-delay: .02s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(3) { animation-delay: .04s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(4) { animation-delay: .06s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(5) { animation-delay: .08s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(6) { animation-delay: .1s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(7) { animation-delay: .12s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(8) { animation-delay: .14s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(n+9) { animation-delay: .16s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(n+13) { animation: none; }
+  /* посты: первые три мягко проявляются */
+  .block-body > .message:nth-child(-n+3) { animation: vdmRise .38s cubic-bezier(.2,.8,.2,1) both; }
+  .block-body > .message:nth-child(2) { animation-delay: .05s; } .block-body > .message:nth-child(3) { animation-delay: .1s; }
+  /* заголовок страницы и боковая колонка */
+  .p-body-header { animation: vdmFade .3s ease-out both; }
+  .p-body-sidebar > .block { animation: vdmRise .36s .08s cubic-bezier(.2,.8,.2,1) both; }
+  /* меню, подсказки и окна форума */
+  .menu.is-active > .menu-content { animation: vdmPop .16s cubic-bezier(.2,.8,.2,1) both; transform-origin: top center; }
+  .overlay-container.is-active .overlay { animation: vdmPop .2s cubic-bezier(.2,.8,.2,1) both; }
+  .tooltip.is-active { animation: vdmFade .14s ease-out both; }
+  .tabPanes > .is-active { animation: vdmFade .22s ease-out both; }
+  .blockMessage--success, .blockMessage--important, .notice { animation: vdmRise .3s cubic-bezier(.2,.8,.2,1) both; }
+  /* отклик на нажатие */
+  .button, a.button, .pageNav-page, .pageNav-jump, .vd-qn, .vd-wb, .label, .tabs-tab, .p-navEl-link { transition: background .2s, color .2s, transform .14s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+  .button:active, a.button:active, .pageNav-page:active, .pageNav-jump:active, .vd-qn:active, .tabs-tab:active, .p-navEl-link:active { transform: scale(.96) !important; }
+}
+`;
 function forumCss(s) {
     const t = s.theme,
         a = s.accent,
@@ -10260,6 +10296,7 @@ ${
 
 /* подвал */
 .p-footer { border-top: 1px solid var(--vd-line) !important; border-radius: 0 !important; background-image: var(--vd-edge) !important; background-size: 100% 1px !important; background-repeat: no-repeat !important; }
+${s.motion !== false ? MOTION_CSS : ''}
 `;
 }
 
@@ -15002,11 +15039,23 @@ const SettingsUI = {
         g.appendChild(
             this.row(
                 'Сколько прошло с создания темы',
-                'Метка рядом с датой: зелёная до 12 ч, жёлтая до 2 дней, потом красная. Закрытые темы без метки',
+                'Метка рядом с датой: зелёная первые сутки, жёлтая вторые, после 2 суток красная. Решённые темы без метки',
                 this.sw(s.threadAge, v =>
                     Settings.patch(x => {
                         x.threadAge = v;
                     })
+                )
+            )
+        );
+        g.appendChild(
+            this.row(
+                'Плавные анимации',
+                'Списки и посты мягко появляются, кнопки отзываются на нажатие, меню раскрываются плавно',
+                this.sw(s.motion !== false, v =>
+                    (Settings.patch(x => {
+                        x.motion = v;
+                    }),
+                    Theme.apply())
                 )
             )
         );
@@ -19039,7 +19088,9 @@ const CHANGES = [
     [
         '1.12.3',
         [
-            'Быстрая навигация и полоса очереди жалоб: кнопки снова в шрифте форума (раньше браузер подставлял свой)'
+            'Плавнее: списки тем и посты мягко появляются при открытии, меню и окна раскрываются плавно, кнопки отзываются на нажатие. Выключается в настройках — «Плавные анимации»',
+            'Быстрая навигация и полоса очереди жалоб: кнопки снова в шрифте форума (раньше браузер подставлял свой)',
+            'Подсказка у метки возраста темы — по новым срокам (сутки / 2 суток)'
         ]
     ],
     [
