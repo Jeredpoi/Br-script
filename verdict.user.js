@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.2
+// @version      1.12.3
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.2', // подставляет build.sh из @version
+    version: '1.12.3', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -19037,6 +19037,12 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.12.3',
+        [
+            'Быстрая навигация и полоса очереди жалоб: кнопки снова в шрифте форума (раньше браузер подставлял свой)'
+        ]
+    ],
+    [
         '1.12.2',
         [
             'Ники: красный ник ГА и другие читаемые цвета ролей больше не перекрашиваются; светлеют только по-настоящему тёмные (синий, чёрный), и в своём же оттенке'
@@ -19863,7 +19869,7 @@ const BASE_CSS = `
 /* очередь раздела жалоб над списком тем */
 #vd-waitbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .vd-wb { --c: color-mix(in srgb, var(--vd-acc, #e5484d) 60%, #fff); display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 12px; border-radius: 999px; cursor: pointer;
-  font: 700 12px/1 inherit; color: #e8eaef; background: color-mix(in srgb, var(--vd-block, #1b1d24) 70%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  font-weight: 700; font-size: 12px; line-height: 1; font-family: inherit; color: #e8eaef; background: color-mix(in srgb, var(--vd-block, #1b1d24) 70%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
   transition: background .2s, border-color .2s, transform .15s; }
 .vd-wb b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 11px; color: #fff; background: color-mix(in srgb, var(--c) 55%, transparent); }
 .vd-wb:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -19913,7 +19919,7 @@ body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: 
   #vd-qnav .vd-qn-track { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
   #vd-qnav .vd-qn { height: 32px; scroll-snap-align: start; }
 }
-.vd-qn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; font: 600 12.5px/1 inherit; color: #d6d8de !important; text-decoration: none !important; white-space: nowrap; cursor: pointer;
+.vd-qn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; font-weight: 600; font-size: 12.5px; line-height: 1; font-family: inherit; color: #d6d8de !important; text-decoration: none !important; white-space: nowrap; cursor: pointer;
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
 .vd-qn:hover, .vd-qn.open { color: #fff !important; background: color-mix(in srgb, var(--vd-acc, #e5484d) 18%, transparent); border-color: color-mix(in srgb, var(--vd-acc, #e5484d) 45%, transparent); }
 .vd-qn.on { color: #fff !important; background: color-mix(in srgb, var(--vd-acc, #e5484d) 26%, transparent); border-color: color-mix(in srgb, var(--vd-acc, #e5484d) 60%, transparent); }
