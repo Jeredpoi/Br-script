@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.2
+// @version      1.12.3
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -69,7 +69,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.2', // подставляет build.sh из @version
+    version: '1.12.3', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -290,6 +290,7 @@ const DEFAULT_SETTINGS = {
     hiddenItems: [], // ответы, скрытые кнопкой «глаз»
     autograph: { style: 'classic', custom: '', wish: -1 },
     threadAge: true, // сколько прошло с создания темы
+    motion: true, // плавные появления и отклик кнопок на форуме
     nickCopy: true, // ники Имя_Фамилия в постах подсвечены и копируются по клику
     imgPreview: true, // ссылки на фото открываются в окне быстрого просмотра
     move: { servers: '' }, // «Переместить темы»: какие серверы показывать («49, 12», «все»); пусто — сервер раздела
@@ -9984,6 +9985,41 @@ const NickColors = {
         return ColorPick.fit(ColorPick.hueOf(hx), Math.min(0.8, Math.max(0.5, sat)), l, DARK, 3.6, 1);
     }
 };
+// плавность интерфейса форума: короткое появление списков и постов при загрузке, отклик на нажатие, мягкие меню.
+// только transform и opacity (дёшево для видеокарты), без повторов; «уменьшить движение» в системе — без них
+const MOTION_CSS = `
+@keyframes vdmRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes vdmFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vdmPop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  /* разделы и темы — лесенкой, первые 12 */
+  .block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem { animation: vdmRise .34s cubic-bezier(.2,.8,.2,1) both; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(2) { animation-delay: .02s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(3) { animation-delay: .04s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(4) { animation-delay: .06s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(5) { animation-delay: .08s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(6) { animation-delay: .1s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(7) { animation-delay: .12s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(8) { animation-delay: .14s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(n+9) { animation-delay: .16s; }
+  :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(n+13) { animation: none; }
+  /* посты: первые три мягко проявляются */
+  .block-body > .message:nth-child(-n+3) { animation: vdmRise .38s cubic-bezier(.2,.8,.2,1) both; }
+  .block-body > .message:nth-child(2) { animation-delay: .05s; } .block-body > .message:nth-child(3) { animation-delay: .1s; }
+  /* заголовок страницы и боковая колонка */
+  .p-body-header { animation: vdmFade .3s ease-out both; }
+  .p-body-sidebar > .block { animation: vdmRise .36s .08s cubic-bezier(.2,.8,.2,1) both; }
+  /* меню, подсказки и окна форума */
+  .menu.is-active > .menu-content { animation: vdmPop .16s cubic-bezier(.2,.8,.2,1) both; transform-origin: top center; }
+  .overlay-container.is-active .overlay { animation: vdmPop .2s cubic-bezier(.2,.8,.2,1) both; }
+  .tooltip.is-active { animation: vdmFade .14s ease-out both; }
+  .tabPanes > .is-active { animation: vdmFade .22s ease-out both; }
+  .blockMessage--success, .blockMessage--important, .notice { animation: vdmRise .3s cubic-bezier(.2,.8,.2,1) both; }
+  /* отклик на нажатие */
+  .button, a.button, .pageNav-page, .pageNav-jump, .vd-qn, .vd-wb, .label, .tabs-tab, .p-navEl-link { transition: background .2s, color .2s, transform .14s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+  .button:active, a.button:active, .pageNav-page:active, .pageNav-jump:active, .vd-qn:active, .tabs-tab:active, .p-navEl-link:active { transform: scale(.96) !important; }
+}
+`;
 function forumCss(s) {
     const t = s.theme,
         a = s.accent,
@@ -10260,6 +10296,7 @@ ${
 
 /* подвал */
 .p-footer { border-top: 1px solid var(--vd-line) !important; border-radius: 0 !important; background-image: var(--vd-edge) !important; background-size: 100% 1px !important; background-repeat: no-repeat !important; }
+${s.motion !== false ? MOTION_CSS : ''}
 `;
 }
 
@@ -15002,11 +15039,23 @@ const SettingsUI = {
         g.appendChild(
             this.row(
                 'Сколько прошло с создания темы',
-                'Метка рядом с датой: зелёная до 12 ч, жёлтая до 2 дней, потом красная. Закрытые темы без метки',
+                'Метка рядом с датой: зелёная первые сутки, жёлтая вторые, после 2 суток красная. Решённые темы без метки',
                 this.sw(s.threadAge, v =>
                     Settings.patch(x => {
                         x.threadAge = v;
                     })
+                )
+            )
+        );
+        g.appendChild(
+            this.row(
+                'Плавные анимации',
+                'Списки и посты мягко появляются, кнопки отзываются на нажатие, меню раскрываются плавно',
+                this.sw(s.motion !== false, v =>
+                    (Settings.patch(x => {
+                        x.motion = v;
+                    }),
+                    Theme.apply())
                 )
             )
         );
@@ -19037,6 +19086,14 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.12.3',
+        [
+            'Плавнее: списки тем и посты мягко появляются при открытии, меню и окна раскрываются плавно, кнопки отзываются на нажатие. Выключается в настройках — «Плавные анимации»',
+            'Быстрая навигация и полоса очереди жалоб: кнопки снова в шрифте форума (раньше браузер подставлял свой)',
+            'Подсказка у метки возраста темы — по новым срокам (сутки / 2 суток)'
+        ]
+    ],
+    [
         '1.12.2',
         [
             'Ники: красный ник ГА и другие читаемые цвета ролей больше не перекрашиваются; светлеют только по-настоящему тёмные (синий, чёрный), и в своём же оттенке'
@@ -19863,7 +19920,7 @@ const BASE_CSS = `
 /* очередь раздела жалоб над списком тем */
 #vd-waitbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .vd-wb { --c: color-mix(in srgb, var(--vd-acc, #e5484d) 60%, #fff); display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px 0 12px; border-radius: 999px; cursor: pointer;
-  font: 700 12px/1 inherit; color: #e8eaef; background: color-mix(in srgb, var(--vd-block, #1b1d24) 70%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+  font-weight: 700; font-size: 12px; line-height: 1; font-family: inherit; color: #e8eaef; background: color-mix(in srgb, var(--vd-block, #1b1d24) 70%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
   transition: background .2s, border-color .2s, transform .15s; }
 .vd-wb b { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center; font-size: 11px; color: #fff; background: color-mix(in srgb, var(--c) 55%, transparent); }
 .vd-wb:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
@@ -19913,7 +19970,7 @@ body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: 
   #vd-qnav .vd-qn-track { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
   #vd-qnav .vd-qn { height: 32px; scroll-snap-align: start; }
 }
-.vd-qn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; font: 600 12.5px/1 inherit; color: #d6d8de !important; text-decoration: none !important; white-space: nowrap; cursor: pointer;
+.vd-qn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; font-weight: 600; font-size: 12.5px; line-height: 1; font-family: inherit; color: #d6d8de !important; text-decoration: none !important; white-space: nowrap; cursor: pointer;
   background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
 .vd-qn:hover, .vd-qn.open { color: #fff !important; background: color-mix(in srgb, var(--vd-acc, #e5484d) 18%, transparent); border-color: color-mix(in srgb, var(--vd-acc, #e5484d) 45%, transparent); }
 .vd-qn.on { color: #fff !important; background: color-mix(in srgb, var(--vd-acc, #e5484d) 26%, transparent); border-color: color-mix(in srgb, var(--vd-acc, #e5484d) 60%, transparent); }
