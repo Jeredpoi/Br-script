@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.3
+// @version      1.12.4
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -61,7 +61,11 @@
 'use strict';
 // ядро
 const W = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window;
-if (W.__verdictLoaded) return;
+if (W.__verdictLoaded) {
+    // вторая установка не стартует, а только отмечается — первая скажет об этом
+    W.__verdictTwin = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || true;
+    return;
+}
 W.__verdictLoaded = true;
 
 const BRAND = Object.freeze({
@@ -69,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.3', // подставляет build.sh из @version
+    version: '1.12.4', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -19009,6 +19013,9 @@ const Bridge = {
                 // какая сборка стоит (полная / только Аналитика / только Админ-действия) — обновлять ту же
                 const ed = ['an', 'adm'].includes(d.e) ? d.e : 'full';
                 if (Store.get('logsEd', 'full') !== ed) Store.set('logsEd', ed);
+                // установка с сервера присылает свою личную ссылку — обновления берём оттуда, а не с GitHub
+                const u = typeof d.u === 'string' && /^https:\/\/[^/]+\/s\/[0-9a-f]{8,64}\/verdict-logs$/i.test(d.u) ? d.u : '';
+                if (Store.get('logsUrl', '') !== u) Store.set('logsUrl', u);
             } catch {
                 /* чужое событие */
             }
@@ -19052,12 +19059,16 @@ const LogsUpdate = {
         const ed = Store.get('logsEd', 'full');
         return ed === 'an' || ed === 'adm' ? 'verdict-logs-' + ed : 'verdict-logs';
     },
+    // личная ссылка сервера (без расширения) или старая установка с GitHub
+    url() {
+        return Store.get('logsUrl', '') || this.BASE + this.file();
+    },
     check() {
         if (typeof GM_xmlhttpRequest !== 'function') return Promise.resolve({ err: 'нет связи' });
-        return fastVersion(this.BASE + this.file() + '.meta.js').then(r => (r.v ? r : { err: r.status === 404 ? 'репозиторий закрыт или файла нет' : r.status ? 'ответ ' + r.status : r.timeout ? 'долго не отвечает' : 'нет связи' }));
+        return fastVersion(this.url() + '.meta.js').then(r => (r.v ? r : { err: r.status === 404 ? 'репозиторий закрыт или файла нет' : r.status ? 'ответ ' + r.status : r.timeout ? 'долго не отвечает' : 'нет связи' }));
     },
     install() {
-        window.open(this.BASE + this.file() + '.user.js?t=' + Date.now(), '_blank', 'noopener');
+        window.open(this.url() + '.user.js?t=' + Date.now(), '_blank', 'noopener');
     }
 };
 
@@ -19085,6 +19096,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12.4',
+        [
+            'Если VERDICT установлен дважды (например, старая копия с GitHub и новая с сервера), скрипт об этом предупредит: у копий разные настройки, и тема сбивалась на красную',
+            '«О скрипте»: обновления VERDICT Логи проверяются по личной ссылке с сервера'
+        ]
+    ],
     [
         '1.12.3',
         [
@@ -20716,6 +20734,9 @@ function ya200() {
     else page();
 }
 safe(ya200);
+// две копии VERDICT (например, старая с GitHub и новая с сервера): у каждой свои настройки, запускается та,
+// что успела первой, — отсюда «цвета сами сбиваются». Работающая копия просит удалить лишнюю
+setTimeout(() => W.__verdictTwin && safe(() => toast(`VERDICT установлен дважды${W.__verdictTwin !== true ? ' (' + BRAND.version + ' и ' + W.__verdictTwin + ')' : ''}: у копий разные настройки, поэтому тема сбивается. Удали лишнюю в менеджере скриптов`, 'err')), 4000);
 if (IS_LOGS) bootLogs();
 else boot();
 
