@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.5
+// @version      1.12.6
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.5', // подставляет build.sh из @version
+    version: '1.12.6', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -567,6 +567,7 @@ const U = {
 
 // Иконки 24×24, обводка 1.8
 const ICONS = {
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6h.01"/>',
     check: '<path d="M5 12.5l4.2 4.2L19 7"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
@@ -9583,7 +9584,20 @@ input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var
 
 /* уведомления, лаунчер */
 .toasts { position: fixed; z-index: 2147483647; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-.toast { display: flex; align-items: center; gap: 10px; padding: 11px 15px 11px 11px; border-radius: 12px; background: color-mix(in srgb, var(--bg-3) calc(var(--ui-alpha, .96) * 100%), transparent); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); box-shadow: var(--sh); font-weight: 650; animation: pop .2s var(--ease); max-width: 400px; }
+.toast { position: relative; overflow: hidden; display: flex; align-items: center; gap: 12px; min-width: 250px; max-width: 420px; padding: 13px 18px 14px 15px; border-radius: 16px; font-weight: 600; letter-spacing: .01em; line-height: 1.35; color: #f1f2f5; pointer-events: auto;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--c) 16%, rgba(22,23,31,.9)) 0%, rgba(15,16,21,.92) 55%);
+  backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid color-mix(in srgb, var(--c) 20%, rgba(255,255,255,.07));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 26px 50px -22px rgba(0,0,0,.9);
+  animation: vdToastIn .55s cubic-bezier(.16,1,.3,1) both;
+  transition: opacity .4s ease, transform .4s cubic-bezier(.4,0,.2,1), filter .4s ease, max-height .4s ease, padding .4s ease, margin .4s ease; }
+.toast .ti { display: grid; place-items: center; flex: none; color: var(--c); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 60%, transparent)); }
+.toast .ti svg { stroke-width: 2.2; }
+.toast::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 0%, transparent)); transform-origin: left; opacity: .85; animation: vdToastLife var(--dur, 2.6s) linear both; }
+.toast.stay::after { display: none; }
+.toast.out { opacity: 0; transform: translateY(10px) scale(.96); filter: blur(4px); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -8px; }
+@keyframes vdToastIn { from { opacity: 0; transform: translateY(18px) scale(.94); filter: blur(6px); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -8px; } to { opacity: 1; transform: none; filter: none; max-height: 220px; } }
+@keyframes vdToastLife { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .launch { position: fixed; z-index: 2147482980; left: 18px; bottom: 18px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: color-mix(in srgb, var(--acc) 75%, #fff); background: color-mix(in srgb, var(--acc) 8%, rgba(12,13,17,.88)); box-shadow: 0 0 0 1px rgba(255,255,255,.06); opacity: .6; transition: opacity .2s, transform .2s var(--ease); }
 .launch:hover { opacity: 1; transform: translateY(-1px); }
 
@@ -9646,7 +9660,7 @@ select option, select optgroup { background: #16181f; color: #eceef2; }
 @media (pointer: coarse), (max-width: 760px) {
   .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(4,5,8,.72); }
   .modal, .picker { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--bg-2) 97%, #000); }
-  .toast { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-3); }
+  .toast { backdrop-filter: none; -webkit-backdrop-filter: none; background: linear-gradient(120deg, color-mix(in srgb, var(--c) 16%, #16171f) 0%, #0f1015 55%); }
   .group-title { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-2); }
   .wall .tagc { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .modal { animation-duration: .16s; }
@@ -10416,34 +10430,33 @@ function toast(text, kind = 'ok', action) {
     const map = {
         ok: ['check', '#2fbf71'],
         err: ['x', '#e5484d'],
-        info: ['spark', 'var(--acc)'],
+        info: ['info', 'var(--acc)'],
         wait: ['clock', '#f5a524']
     };
     const [ic, c] = map[kind] || map.ok;
+    const dur = kind === 'err' || action ? 5000 : 2600;
     const t = U.h(
-        `<div class="toast"><span class="vic" style="--c:${c}">${icon(ic, 13)}</span><span>${U.esc(text)}</span>${action ? `<button class="toast-act">${U.esc(action.label)}</button>` : ''}${action && action.later ? `<button class="toast-later">Позже</button>` : ''}</div>`
+        `<div class="toast${action && action.sticky ? ' stay' : ''}" style="--c:${c};--dur:${dur}ms"><span class="ti">${icon(ic, 18)}</span><span>${U.esc(text)}</span>${action ? `<button class="toast-act">${U.esc(action.label)}</button>` : ''}${action && action.later ? `<button class="toast-later">Позже</button>` : ''}</div>`
     );
     if (action)
         t.querySelector('.toast-act').onclick = () => {
             action.run();
-            t.remove();
+            t.classList.add('out');
+            setTimeout(() => t.remove(), 420);
         };
     if (action && action.later)
         t.querySelector('.toast-later').onclick = () => {
             action.later();
-            t.remove();
+            t.classList.add('out');
+            setTimeout(() => t.remove(), 420);
         };
     Layer.root().querySelector('.toasts').appendChild(t);
     // важное уведомление висит, пока не ответишь
     if (action && action.sticky) return t;
-    setTimeout(
-        () => {
-            t.style.transition = 'opacity .3s';
-            t.style.opacity = '0';
-            setTimeout(() => t.remove(), 300);
-        },
-        kind === 'err' || action ? 5000 : 2600
-    );
+    setTimeout(() => {
+        t.classList.add('out');
+        setTimeout(() => t.remove(), 420);
+    }, dur);
     return t;
 }
 
@@ -19156,6 +19169,12 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12.6',
+        [
+            'Уведомления: новый вид — значок, мягкий цветной фон и полоска времени; плавно выезжают и плавно уходят'
+        ]
+    ],
     [
         '1.12.5',
         [
