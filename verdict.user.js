@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.4
+// @version      1.12.5
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.4', // подставляет build.sh из @version
+    version: '1.12.5', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -9613,6 +9613,55 @@ input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var
   .launch { left: 12px; bottom: 14px; width: 40px; height: 40px; border-radius: 12px; }
   .toasts { top: 12px; bottom: auto; right: 12px; left: 12px; align-items: stretch; }
 }
+
+/* ---- полировка мелочей ---- */
+/* выпадающие списки: светлый текст на тёмном, в том числе в раскрытом списке */
+select.inp { color-scheme: dark; cursor: pointer; }
+select option, select optgroup { background: #16181f; color: #eceef2; }
+.inp::placeholder { color: var(--tx-3); }
+.inp:hover:not(:focus) { border-color: color-mix(in srgb, var(--acc) 30%, var(--line-2)); }
+/* состояния наведения и нажатия там, где их не было */
+.seg button { transition: background .15s, color .15s, transform .12s var(--ease); }
+.seg button:not(.on):hover { background: rgba(255,255,255,.05); color: var(--tx); }
+.seg button:active { transform: scale(.96); }
+.tab:active, .role-card:active, .fxbtn:active, .wall:active { transform: scale(.98); }
+.item:active { background: rgba(255,255,255,.08); }
+.fxbtn, .swatch, .item .bolt, .item .edit, .item .hide { transition: background .15s, border-color .15s, color .15s, opacity .15s, transform .15s var(--ease), box-shadow .15s; }
+.fxbtn:hover { background: rgba(255,255,255,.04); }
+.swatch:hover { transform: scale(1.12); }
+.sw:hover { background: rgba(255,255,255,.18); }
+.sw.on:hover { background: color-mix(in srgb, var(--acc) 88%, #fff); }
+.sw:active { transform: scale(.95); }
+.sw { transition: background .2s, transform .12s var(--ease); }
+.btn.pri { color: var(--acc-ink, #fff); }
+.btn.pri:active { filter: brightness(.95); }
+/* фокус с клавиатуры виден везде */
+:where(.chip, .hint, .pack-btn, .icon-btn, .tab, .item, .pill, .btn, .seg button, .sw, .role-card, .fxbtn, .swatch, .wall, .launch):focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 2px; }
+/* смена вкладки настроек: содержимое мягко проявляется (класс ставит draw() только при смене вкладки) */
+@keyframes vdTabIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pane.swap > * { animation: vdTabIn .22s var(--ease) backwards; }
+.pane.swap > :nth-child(2) { animation-delay: .03s; }
+.pane.swap > :nth-child(n+3) { animation-delay: .06s; }
+/* телефон и сенсорные экраны: без тяжёлого размытия, окна чуть плотнее; кнопки крупнее */
+@media (pointer: coarse), (max-width: 760px) {
+  .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(4,5,8,.72); }
+  .modal, .picker { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--bg-2) 97%, #000); }
+  .toast { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-3); }
+  .group-title { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--bg-2); }
+  .wall .tagc { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .modal { animation-duration: .16s; }
+}
+@media (pointer: coarse) {
+  .hint { height: 34px; }
+  .pack-btn { height: 34px; }
+  .bar.docked .hint, .bar.docked .pending { height: 32px; }
+  .seg button { min-height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scrim, .modal, .picker, .toast, .bbpop, .pane.swap > * { animation: none !important; }
+  .btn, .seg button, .sw, .swatch, .fxbtn, .item, .tab { transition: none !important; }
+  .btn:active, .seg button:active, .sw:active, .tab:active, .role-card:active, .fxbtn:active, .wall:active { transform: none; }
+}
 `;
 
 /* Тема самого форума: фон, стекло, акцент. Подключается отдельным <style> в <head>. */
@@ -10345,6 +10394,14 @@ function applyAccent(el) {
     const a = Settings.get().accent;
     el.style.setProperty('--acc', a);
     el.style.setProperty('--acc-a', U.hexA(a, 0.16));
+    // цвет текста на акценте: тёмный на светлых (зелёный, жёлтый), белый на остальных
+    const m = String(a).replace('#', '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+    const lin = v => {
+        v = parseInt(v, 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    const lum = m ? 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]) : 0;
+    el.style.setProperty('--acc-ink', lum > 0.3 ? '#0b0d12' : '#fff');
     el.style.setProperty('--acc2', Colors.get(Settings.get(), 'accent2'));
     el.style.setProperty('--ui-alpha', Settings.get().theme.menuGlass);
 }
@@ -13344,8 +13401,11 @@ const SettingsUI = {
         const meta = SETTINGS_TABS.find(t => t[0] === this.tab);
         this.scrim.querySelector('[data-h="t"]').textContent = meta[2];
         this.scrim.querySelector('[data-h="s"]').textContent = meta[3];
-        const keep = this._lastTab === this.tab ? pane.scrollTop : 0;
+        const same = this._lastTab === this.tab;
+        const keep = same ? pane.scrollTop : 0;
         this._lastTab = this.tab;
+        // мягкое появление только при смене вкладки, а не при перерисовке после клика по переключателю
+        pane.classList.toggle('swap', !same);
         pane.innerHTML = '';
         this['tab_' + this.tab](pane);
         pane.scrollTop = keep;
@@ -19097,6 +19157,14 @@ function bootLogs() {
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
     [
+        '1.12.5',
+        [
+            'Плавнее мелочи: окна и уведомления появляются мягко, кнопки и вкладки отзываются на нажатие, вкладки настроек проявляются при переключении',
+            'На светлом акценте (зелёный, жёлтый) текст на кнопках тёмный — читается',
+            'Телефон: без тяжёлого размытия под окнами, кнопки крупнее'
+        ]
+    ],
+    [
         '1.12.4',
         [
             'Если VERDICT установлен дважды (например, старая копия с GitHub и новая с сервера), скрипт об этом предупредит: у копий разные настройки, и тема сбивалась на красную',
@@ -19961,7 +20029,8 @@ body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: 
 #vd-qnav.fr .vd-qn-track { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
 #vd-qnav.fl.fr .vd-qn-track { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .vd-qn-arr { flex: none; width: 26px; height: 26px; margin: 0 2px; border-radius: 50%; display: grid; place-items: center; padding: 0 0 2px; cursor: pointer; font: 700 18px/1 Arial, sans-serif; color: #fff;
-  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); transition: background .15s; }
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); transition: background .15s, transform .12s; }
+.vd-qn-arr:active { transform: scale(.9); }
 .vd-qn-arr:hover { background: color-mix(in srgb, var(--vd-acc, #e5484d) 40%, transparent); }
 .vd-qn-arr[hidden] { display: none; }
 /* в верхней панели модератора и в строке под меню кнопки компактнее */
@@ -19989,7 +20058,8 @@ body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: 
   #vd-qnav .vd-qn { height: 32px; scroll-snap-align: start; }
 }
 .vd-qn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; font-weight: 600; font-size: 12.5px; line-height: 1; font-family: inherit; color: #d6d8de !important; text-decoration: none !important; white-space: nowrap; cursor: pointer;
-  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s; }
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); transition: background .15s, border-color .15s, color .15s, transform .12s; }
+.vd-qn:focus-visible, .vd-wb:focus-visible, .vd-qn-arr:focus-visible { outline: 2px solid color-mix(in srgb, var(--vd-acc, #e5484d) 70%, transparent); outline-offset: 2px; }
 .vd-qn:hover, .vd-qn.open { color: #fff !important; background: color-mix(in srgb, var(--vd-acc, #e5484d) 18%, transparent); border-color: color-mix(in srgb, var(--vd-acc, #e5484d) 45%, transparent); }
 .vd-qn.on { color: #fff !important; background: color-mix(in srgb, var(--vd-acc, #e5484d) 26%, transparent); border-color: color-mix(in srgb, var(--vd-acc, #e5484d) 60%, transparent); }
 .vd-qn-n { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; display: inline-grid; place-items: center; background: rgba(255,255,255,.1); }
@@ -20003,9 +20073,14 @@ body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: 
 .vd-qnav--top .vd-qn.vd-qn-sq, .vd-qnav--sub .vd-qn.vd-qn-sq { min-width: 24px; padding: 0 5px; }
 .vd-qn-sq .vd-qn-n { position: absolute; top: -2px; right: -8px; margin: 0; height: 14px; min-width: 14px; font-size: 9px; padding: 0 3px; }
 .vd-qn-add { border-style: dashed; color: #9aa0ab !important; background: transparent; }
-#vd-qnav-menu { position: fixed; z-index: 2147482000; min-width: 220px; padding: 6px; border-radius: 12px; background: rgba(18,20,26,.96); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 20px 50px -12px rgba(0,0,0,.8); backdrop-filter: blur(16px); }
+#vd-qnav-menu { position: fixed; z-index: 2147482000; min-width: 220px; padding: 6px; border-radius: 12px; background: rgba(18,20,26,.96); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 20px 50px -12px rgba(0,0,0,.8); backdrop-filter: blur(16px); animation: vdqPop .16s cubic-bezier(.2,.8,.2,1) backwards; transform-origin: top left; }
+@keyframes vdqPop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+#vd-qnav-menu a { transition: background .12s; }
 #vd-qnav-menu a { display: block; padding: 9px 12px; border-radius: 8px; color: #e4e6eb !important; text-decoration: none !important; font-size: 13px; }
 #vd-qnav-menu a:hover, #vd-qnav-menu a.on { background: color-mix(in srgb, var(--vd-acc, #e5484d) 20%, transparent); color: #fff !important; }
+/* телефон: без размытия под меню, кнопки очереди и навигации крупнее */
+@media (pointer: coarse) { #vd-qnav-menu { backdrop-filter: none; background: rgb(18,20,26); } .vd-wb { height: 34px; } }
+@media (prefers-reduced-motion: reduce) { #vd-qnav-menu { animation: none; } .vd-qn, .vd-qn-arr, .vd-wb { transition: none; } }
 #vd-wall, #vd-tod, #vd-fx { position: fixed; inset: 0; pointer-events: none; user-select: none; contain: strict; will-change: transform; }
 #vd-tod, #vd-fx { transform: translateZ(0); }
 /* посты за пределами экрана не рисуются, пока до них не долистали (размер браузер запоминает) */
