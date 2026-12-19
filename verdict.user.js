@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.7
+// @version      1.12.8
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.7', // подставляет build.sh из @version
+    version: '1.12.8', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -16448,6 +16448,11 @@ const Mail = {
         }
         return u;
     },
+    rid() {
+        const b = new Uint8Array(12);
+        crypto.getRandomValues(b);
+        return [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+    },
     // без cookies Google: при нескольких аккаунтах Google вместо ответа почты отдаёт свою страницу.
     // Переадресацию на script.googleusercontent.com проходим сами, если менеджер скриптов её не прошёл
     call(body, withCookies) {
@@ -16457,7 +16462,7 @@ const Mail = {
                     Object.assign({ anonymous: !withCookies, timeout: 30000 }, o, {
                         onload: r => res({ r }),
                         onerror: () => res({ err: 'Нет связи с почтой' }),
-                        ontimeout: () => res({ err: 'Почта долго не отвечает' })
+                        ontimeout: () => res({ err: 'Почта долго не отвечает', slow: true })
                     })
                 )
             );
@@ -16468,6 +16473,10 @@ const Mail = {
                 return null;
             }
         };
+        // обращение не должно уйти дважды: у запроса свой id (сервер повтор с тем же id не записывает),
+        // а если сервер мог его уже принять (не ответил вовремя, упал на обработке) — запасным путём не шлём
+        if (body.action === 'send' && !body.rid) body = Object.assign({}, body, { rid: Mail.rid() });
+        const maybeTaken = 'Сервер не ответил вовремя — обращение могло дойти. Проверь «Мои обращения», прежде чем отправлять снова';
         return (async () => {
             if (!this.url()) throw new Error('Почта разработчика не настроена');
             if (typeof GM_xmlhttpRequest !== 'function') throw new Error('Менеджер скриптов не даёт отправлять запросы');
@@ -16480,6 +16489,8 @@ const Mail = {
                     return sj;
                 }
                 this._srvDown = Date.now();
+                // 502/503 и обрыв связи — до сервера не дошло; таймаут и прочие ошибки — могло дойти
+                if (body.action === 'send' && (s.slow || (s.r && s.r.status >= 500 && s.r.status !== 502 && s.r.status !== 503))) throw new Error(maybeTaken);
             }
             const a = await req({
                 method: 'POST',
@@ -16489,14 +16500,17 @@ const Mail = {
             });
             if (a.err) throw new Error(a.err);
             let j = json(a.r.responseText);
+            // ссылка на script.googleusercontent.com — запрос уже выполнен, повторять его нельзя
+            let hop = '';
             if (!j) {
-                const hop = (String(a.r.responseText || '').match(/https:\/\/script\.googleusercontent\.com\/[^"'\s<>]+/) || [])[0];
+                hop = (String(a.r.responseText || '').match(/https:\/\/script\.googleusercontent\.com\/[^"'\s<>]+/) || [])[0] || '';
                 if (hop) {
                     const b = await req({ method: 'GET', url: hop.replace(/&amp;/g, '&') });
                     if (!b.err) j = json(b.r.responseText);
                 }
             }
-            // доступ к почте может быть «все с аккаунтом Google» — тогда без cookies не пустит
+            if (!j && hop && body.action === 'send') throw new Error(maybeTaken);
+            // доступ к почте может быть «все с аккаунтом Google» — тогда без cookies не пустит (и запрос не выполнен)
             if (!j && !withCookies) return this.call(body, true);
             if (!j) throw new Error('Почта не ответила');
             if (j.error) throw new Error(j.error);
@@ -19111,19 +19125,32 @@ const Bridge = {
         this._lid = [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
         return this._lid;
     },
+    // id доступа не идёт открытым текстом: «VERDICT Логи» присылает свой открытый ключ (ECDH P-256),
+    // id шифруется общим ключом — подслушивающий события страницы его не прочитает
+    async seal(k, text) {
+        const S = crypto.subtle;
+        const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+        const peer = await S.importKey('raw', Uint8Array.from(atob(k), c => c.charCodeAt(0)), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+        const mine = await S.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveKey']);
+        const key = await S.deriveKey({ name: 'ECDH', public: peer }, mine.privateKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = await S.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(text));
+        return { k: b64(await S.exportKey('raw', mine.publicKey)), iv: b64(iv), ct: b64(ct) };
+    },
     start() {
         document.documentElement.dataset.verdict = BRAND.version;
-        document.addEventListener('verdict:ping', async () => {
+        document.addEventListener('verdict:ping', async e => {
             const s = Settings.get();
-            let lid = '';
+            let box = null;
             try {
-                lid = await this.lid();
+                const k = JSON.parse(e.detail || '{}').k;
+                if (typeof k === 'string' && /^[A-Za-z0-9+/]{80,100}={0,2}$/.test(k)) box = await this.seal(k, await this.lid());
             } catch {
-                /* без crypto.subtle (не https) — без id */
+                /* без crypto.subtle (не https) или старая версия «VERDICT Логи» — без id */
             }
             const detail = JSON.stringify({
                 v: BRAND.version,
-                lid,
+                box,
                 nick: IS_LOGS ? '' : Page.me(),
                 accent: s.accent,
                 accent2: Colors.get(s, 'accent2'),
@@ -19223,6 +19250,13 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12.8',
+        [
+            'Связь с разработчиком: обращение больше не уходит дважды, если сервер ответил с задержкой. Если ответ не пришёл, скрипт попросит сначала проверить «Мои обращения»',
+            'VERDICT Логи: доступ передаётся в зашифрованном виде — посторонние скрипты на странице его не прочитают'
+        ]
+    ],
     [
         '1.12.7',
         [
