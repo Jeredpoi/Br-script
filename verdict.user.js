@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.13
+// @version      1.12.14
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.13', // подставляет build.sh из @version
+    version: '1.12.14', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -19329,6 +19329,7 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    ['1.12.14', ['Фильтры жалоб: темы снова светлеют так же плавно, как затемнялись']],
     ['1.12.13', ['Убрана щель в 1 px между закреплённой строкой «Модер.» и меню форума (Firefox)']],
     ['1.12.12', ['Жалобы: «Ждут ответа» и «На рассмотрении» затемняют все остальные темы, а не только ниже 12-й; тема, которую закрыли без перезагрузки, гаснет сразу']],
     ['1.12.11', ['Зазор под закреплённой быстрой навигацией на компьютере убран: меню форума встаёт ровно под неё, даже если строка поменяла высоту', 'iPhone: текст в настройках больше не увеличивается сам при нажатии «Проверить»']],
@@ -20226,7 +20227,7 @@ const BASE_CSS = `
 .vd-wb:active { transform: scale(.96); }
 .vd-wb.on { background: color-mix(in srgb, var(--c) 22%, transparent); border-color: var(--c); }
 .vd-wb--rev { --c: #4f8dff; } .vd-wb--late { --c: #ff4d4f; }
-body[data-vd-wf] .structItem--thread { transition: opacity .25s; }
+body .structItem.structItem--thread { transition: background .2s, opacity .3s ease; }
 body[data-vd-wf="wait"] .structItem--thread:not([data-vd-q~="wait"]),
 body[data-vd-wf="rev"] .structItem--thread:not([data-vd-q~="rev"]),
 body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: .28; }
