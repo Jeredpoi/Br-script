@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.8
+// @version      1.12.9
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.8', // подставляет build.sh из @version
+    version: '1.12.9', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -3645,7 +3645,7 @@ const Answer = {
         };
     },
     fill(text, v) {
-        return String(text || '').replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+        return String(text || '').replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(v, k) ? v[k] : m));
     },
 
     build(item, ctx = {}) {
@@ -4427,7 +4427,8 @@ const BioCheck = {
         const nick = title.match(/биография\s*\|\s*([A-Z][a-z]+[_ ][A-Z][a-z]+)/i);
         // ник из заголовка — тот же, что в «Имя и фамилия» (латиница или русскими буквами)
         const field = name => {
-            const m = text.match(new RegExp(`${name}\\s*[:—–-]?\\s*([^\\n]*)`, 'i'));
+            // подпись целым словом: «Пол» — не «полгода»
+            const m = text.match(new RegExp(`(?<![а-яё])${name}(?![а-яё])\\s*[:—–-]?\\s*([^\\n]*)`, 'i'));
             return m ? m[1].trim() : null;
         };
         const fio = field('Имя и фамилия') || '';
@@ -5048,7 +5049,8 @@ const Unpun = {
         const key = 'unpun:' + base;
         const c = Store.get(key, null);
         if (c && Date.now() - c.at < 6 * 3600e3) return c.list;
-        let list = UNPUN_DEFAULT;
+        let list = UNPUN_DEFAULT,
+            ok = false;
         try {
             // первое сообщение темы: ссылка «кликабельно» ведёт в тему с правилами
             let first = Page.firstPost();
@@ -5062,10 +5064,12 @@ const Unpun = {
                 const body = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('.message-body .bbWrapper');
                 if (body) list = this.parseRules(Page.postText(body));
             }
+            ok = true;
         } catch {
             /* нет связи — правила по умолчанию */
         }
-        Store.set(key, { at: Date.now(), list: list.map(r => Object.assign({}, r, { re: undefined })) });
+        // при сбое правила по умолчанию запоминаем ненадолго: через 10 минут попробуем снова
+        Store.set(key, { at: ok ? Date.now() : Date.now() - 6 * 3600e3 + 10 * 60e3, list: list.map(r => Object.assign({}, r, { re: undefined })) });
         return list;
     },
     // дата и время наказания из заявки → мс (время МСК)
@@ -5084,7 +5088,8 @@ const Unpun = {
         return Date.UTC(y, mon - 1, day, t ? Number(t[1]) : 0, t ? Number(t[2]) : 0) - 3 * 3600e3;
     },
     check(text, posted, rules) {
-        const kindLine = (text.match(/вид[^\n:]*[:—–-]?\s*([^\n]*)/i) || [])[1] || text;
+        // строка «Вид наказания: …» важнее первого попавшегося «вид» (например, «Видео» выше формы)
+        const kindLine = (text.match(/вид\s+наказани[^\n:]*[:—–-]?[ \t]*([^\n]*)/i) || text.match(/вид[^\n:]*[:—–-]?\s*([^\n]*)/i) || [])[1] || text;
         const R = k => rules.find(r => r.k === k);
         // с опечатками: «преупреждение», «выгавор», «пред», «варн»
         const r = /стр[оа]г/i.test(kindLine) ? R('strict') : /в[ыи]г[оа]в[оа]р/i.test(kindLine) ? R('rep') : /пр[еи]д?у?пр[еи]ж?д|пр[еи]дупр|упрежд|варн|warn|(?:^|[^а-яё])пред(?![а-яё])/i.test(kindLine) ? R('warn') : null;
@@ -5922,7 +5927,10 @@ const Relief = {
         const cell = Math.max(4, Math.round(Math.min(w, h) / 110));
         const cols = Math.ceil(w / cell) + 1,
             rows = Math.ceil(h / cell) + 1;
-        if (!sc.field || sc.field.length !== cols * rows) {
+        // сравниваем размеры, а не площадь: при повороте телефона cols и rows меняются местами
+        if (!sc.field || sc.cols !== cols || sc.rows !== rows) {
+            sc.cols = cols;
+            sc.rows = rows;
             sc.field = new Float32Array(cols * rows);
             // в воркере нет document
             sc.bg =
@@ -10973,6 +10981,8 @@ class ReplyBar {
         if (!this.analysis || !this.analysis.tags || !this.proofs || this.proofs.some(r => r.state === 'wait')) return;
         const { tags, allShort } = ProofCheck.tags(this.proofs, this.analysis.raw);
         if (allShort) delete this.analysis.tags.timecode;
+        // «Ссылки не открываются» — только по свежей проверке: после «Проверить заново» старая не остаётся
+        delete this.analysis.tags.deadlink;
         Object.assign(this.analysis.tags, tags);
         this.analysis.hints = Object.entries(this.analysis.tags)
             .filter(([, v]) => v.strong)
@@ -11347,11 +11357,16 @@ class ReplyBar {
                 return;
         }
         if (instant) {
+            // повторное нажатие, пока ответ уходит, второй раз не отправляет
+            if (this._sending) return;
+            this._sending = true;
             toast('Отправляю…', 'wait');
             try {
                 await Status.instant(item, this.ctx());
             } catch (e) {
                 toast('Не удалось отправить: ' + e.message, 'err');
+            } finally {
+                this._sending = false;
             }
             return;
         }
@@ -12563,6 +12578,7 @@ const QNav = {
         m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
         anchor.classList.add('open');
         this._open = anchor;
+        removeEventListener('click', this._closer);
         setTimeout(() => addEventListener('click', this._closer, { once: true }), 0);
     },
     _closer: () => QNav.close(),
@@ -15504,7 +15520,11 @@ Object.assign(SettingsUI, {
             f('group').onchange = () => {
                 if (f('group').value !== '__new') return upd('group', f('group').value);
                 const name = this.newGroup();
-                if (name) save(q => (q.items.find(i => i.id === it.id).group = name));
+                if (name)
+                    save(q => {
+                        const t = q.items.find(i => i.id === it.id);
+                        if (t) t.group = name;
+                    });
                 else f('group').value = it.group || '';
             };
             const move = d =>
@@ -16498,7 +16518,7 @@ const Mail = {
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                 data: JSON.stringify(body)
             });
-            if (a.err) throw new Error(a.err);
+            if (a.err) throw new Error(body.action === 'send' && a.slow ? maybeTaken : a.err);
             let j = json(a.r.responseText);
             // ссылка на script.googleusercontent.com — запрос уже выполнен, повторять его нельзя
             let hop = '';
@@ -16509,7 +16529,8 @@ const Mail = {
                     if (!b.err) j = json(b.r.responseText);
                 }
             }
-            if (!j && hop && body.action === 'send') throw new Error(maybeTaken);
+            // ссылка на script.googleusercontent.com или ошибка не со страницы входа — запрос мог выполниться, повторять нельзя
+            if (!j && body.action === 'send' && (hop || !/accounts\.google\.com|ServiceLogin/i.test(String(a.r.responseText || '') + (a.r.finalUrl || '')))) throw new Error(maybeTaken);
             // доступ к почте может быть «все с аккаунтом Google» — тогда без cookies не пустит (и запрос не выполнен)
             if (!j && !withCookies) return this.call(body, true);
             if (!j) throw new Error('Почта не ответила');
@@ -16588,8 +16609,14 @@ const Feedback = {
     async check(force) {
         if (!this.configured() || !Store.get('fbHistory', []).length) return null;
         if (!force && Date.now() - Store.get('fbChecked', 0) < 2 * 3600e3) return null;
+        // отметку ставим сразу (не дёргать почту из каждой вкладки), а при сбое возвращаем прежнюю —
+        // иначе свежий ответ разработчика, пришедший до неё, не подтянется ещё два часа
+        const prev = Store.get('fbChecked', 0);
         Store.set('fbChecked', Date.now());
-        const res = await Mail.call({ action: 'mine', uid: Mail.uid() });
+        const res = await Mail.call({ action: 'mine', uid: Mail.uid() }).catch(e => {
+            Store.set('fbChecked', prev);
+            throw e;
+        });
         Store.set('fbMail', res.items || []);
         return res.items || [];
     },
@@ -16970,6 +16997,11 @@ const Updater = {
                 location.reload();
             }
         };
+        if (this._back) {
+            document.removeEventListener('visibilitychange', this._back);
+            removeEventListener('focus', this._back);
+        }
+        this._back = back;
         document.addEventListener('visibilitychange', back);
         addEventListener('focus', back);
     },
@@ -17033,7 +17065,8 @@ const Updater = {
 };
 
 // перенос настроек в другой браузер: всё хранилище VERDICT в один зашифрованный файл .verdict.
-// Открывается только VERDICT (AES-GCM, ключ внутри скрипта); подменённый или чужой файл не примется
+// Шифрование (AES-GCM, ключ внутри открытого скрипта) защищает от случайного просмотра и порчи, не от подделки:
+// поэтому при загрузке настройки ещё раз проверяются, как при обычном запуске
 const Backup = {
     MAGIC: 'VERDICT-BACKUP-1:',
     // служебное, что новый браузер должен завести сам: проверки обновлений, отметки, замер скорости, кэши
@@ -17123,7 +17156,12 @@ const Backup = {
         } catch {
             throw new Error('Файл повреждён или изменён');
         }
-        const j = JSON.parse(new TextDecoder().decode(plain));
+        let j;
+        try {
+            j = JSON.parse(new TextDecoder().decode(plain));
+        } catch {
+            throw new Error('Файл повреждён или изменён');
+        }
         if (!j || j.app !== 'verdict' || !j.data) throw new Error('Это не файл настроек VERDICT');
         return j;
     },
@@ -17139,7 +17177,18 @@ const Backup = {
                 const n = Object.keys(j.data).length;
                 const when = new Date(j.at).toLocaleString('ru-RU');
                 if (!confirm(`Загрузить настройки VERDICT ${j.ver} от ${when}?\nНастройки из файла (${n} записей) заменят текущие в этом браузере, страница перезагрузится.`)) return;
-                Object.entries(j.data).forEach(([k, v]) => /^vd\./.test(k) && v != null && this.put(k, v));
+                Object.entries(j.data).forEach(([k, v]) => {
+                    if (!/^vd\./.test(k) || v == null || this.SKIP.test(k)) return;
+                    // настройки — через ту же проверку, что при запуске: лишнее и неверное отбрасывается
+                    if (k === 'vd.settings') {
+                        try {
+                            v = JSON.stringify(Settings.clean(deepMerge(JSON.parse(JSON.stringify(DEFAULT_SETTINGS)), typeof v === 'string' ? JSON.parse(v) : v)));
+                        } catch {
+                            return;
+                        }
+                    }
+                    this.put(k, v);
+                });
                 toast('Настройки перенесены — перезагружаю страницу');
                 setTimeout(() => location.reload(), 700);
             } catch (e) {
@@ -19126,7 +19175,8 @@ const Bridge = {
         return this._lid;
     },
     // id доступа не идёт открытым текстом: «VERDICT Логи» присылает свой открытый ключ (ECDH P-256),
-    // id шифруется общим ключом — подслушивающий события страницы его не прочитает
+    // id шифруется общим ключом — подслушивающий события страницы его не прочитает.
+    // От скрипта, который сам притворится «VERDICT Логи» и пришлёт свой ключ, это не защищает
     async seal(k, text) {
         const S = crypto.subtle;
         const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
@@ -19168,7 +19218,15 @@ const Bridge = {
                 const ed = ['an', 'adm'].includes(d.e) ? d.e : 'full';
                 if (Store.get('logsEd', 'full') !== ed) Store.set('logsEd', ed);
                 // установка с сервера присылает свою личную ссылку — обновления берём оттуда, а не с GitHub
-                const u = typeof d.u === 'string' && /^https:\/\/[^/]+\/s\/[0-9a-f]{8,64}\/verdict-logs$/i.test(d.u) ? d.u : '';
+                // только с сервера владельца: чужой скрипт на странице не подсунет свою ссылку обновления
+                const home = (() => {
+                    try {
+                        return new URL(BRAND.dev.srv).host;
+                    } catch {
+                        return '';
+                    }
+                })();
+                const u = typeof d.u === 'string' && home && /^https:\/\/([^/]+)\/s\/[0-9a-f]{8,64}\/verdict-logs$/i.test(d.u) && RegExp.$1 === home ? d.u : '';
                 if (Store.get('logsUrl', '') !== u) Store.set('logsUrl', u);
             } catch {
                 /* чужое событие */
@@ -19250,6 +19308,18 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12.9',
+        [
+            'Мгновенный ответ (⚡) не уходит дважды при повторном нажатии',
+            'Подсказка «Ссылки не открываются» пропадает после «Проверить заново», если ссылки открылись',
+            'Снятие наказаний: вид наказания берётся из строки «Вид наказания», а не из первого слова «вид» в тексте; при сбое сети правила темы перечитываются через 10 минут',
+            'Проверка биографий: «Пол» не путается со словами вроде «полгода»',
+            'Живой фон на телефоне не рассыпается после поворота экрана',
+            'Импорт настроек из файла проверяет их так же, как при запуске',
+            'Ответы разработчика не теряются, если почта на время не ответила'
+        ]
+    ],
     [
         '1.12.8',
         [
@@ -20615,7 +20685,7 @@ const Theme = {
         // пока фото грузилось, могли выбрать другой фон: тогда этот слой уже не нужен
         const tok = (this._tok = (this._tok || 0) + 1);
         const show = url => {
-            if (tok !== this._tok || !layer.isConnected) return;
+            if (tok !== this._tok || !layer.isConnected) return layer.remove();
             layer.style.backgroundImage = `url("${String(url).replace(/"/g, '%22')}")`;
             this.swap(layer);
         };
