@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.9
+// @version      1.12.10
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.9', // подставляет build.sh из @version
+    version: '1.12.10', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -19308,6 +19308,7 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    ['1.12.10', ['Убран зазор между закреплённой быстрой навигацией и форумом']],
     [
         '1.12.9',
         [
@@ -20211,8 +20212,9 @@ body[data-vd-wf="late"] .structItem--thread:not([data-vd-q~="late"]) { opacity: 
 /* быстрая навигация в шапке */
 #vd-qnav { flex: 1 1 0; min-width: 0; position: relative; display: flex; align-items: center; padding: 0 8px; }
 .p-nav-inner > .p-nav-scroller { flex: 0 1 auto; }
-.vd-qn-track { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 0; }
-.vd-qn-track::-webkit-scrollbar { display: none; }
+.vd-qn-track { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none !important; overscroll-behavior-x: contain; padding: 2px 0; }
+/* полоса прокрутки ленты раздувала строку и оставляла зазор под закреплённой панелью */
+.vd-qn-track::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
 #vd-qnav.fl .vd-qn-track { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px); mask-image: linear-gradient(90deg, transparent, #000 36px); }
 #vd-qnav.fr .vd-qn-track { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
 #vd-qnav.fl.fr .vd-qn-track { -webkit-mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
