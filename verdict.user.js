@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.10
+// @version      1.12.11
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.10', // подставляет build.sh из @version
+    version: '1.12.11', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -9180,6 +9180,8 @@ textarea.inp { width: 100%; resize: vertical; font: inherit; }
 @media (max-width: 520px) { .vd-rep .btns [data-a="clr"] { font-size: 0; gap: 0; width: 34px; padding: 0; } }
 
 :host { all: initial; }
+/* iOS сам увеличивает шрифт, когда в блоке становится больше текста («доступна 1.2.148») — запрещаем */
+:host, .v-root, .v-root * { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 * { box-sizing: border-box; }
 :host, .v-root {
   --acc: #e5484d; --acc2: #e5484d; --acc-a: rgba(229,72,77,.16);
@@ -12304,10 +12306,15 @@ const QNav = {
         document.documentElement.classList.toggle('vd-topown', !!on && !staff);
         if (staff) staff.classList.toggle('vd-pinned', on);
         let tb = document.getElementById('vd-topbar');
-        const sizeTo = el =>
-            requestAnimationFrame(() =>
-                document.documentElement.style.setProperty('--vd-top-h', (el ? el.offsetHeight : 0) + 'px')
-            );
+        // высота закреплённой строки — не один замер при загрузке: строка меняется (счётчики, шрифты, ширина окна),
+        // а липкое меню форума встаёт ровно под неё, без пустой полосы
+        const set = el => document.documentElement.style.setProperty('--vd-top-h', (el ? Math.round(el.getBoundingClientRect().height) : 0) + 'px');
+        const sizeTo = el => {
+            if (this._ro) this._ro.disconnect();
+            this._ro = null;
+            requestAnimationFrame(() => set(el));
+            if (el && typeof ResizeObserver === 'function') (this._ro = new ResizeObserver(() => set(el))).observe(el);
+        };
         if (!on || staff) {
             if (tb) tb.remove();
             sizeTo(on ? staff : null);
@@ -19308,6 +19315,7 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    ['1.12.11', ['Зазор под закреплённой быстрой навигацией на компьютере убран: меню форума встаёт ровно под неё, даже если строка поменяла высоту', 'iPhone: текст в настройках больше не увеличивается сам при нажатии «Проверить»']],
     ['1.12.10', ['Убран зазор между закреплённой быстрой навигацией и форумом']],
     [
         '1.12.9',
