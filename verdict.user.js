@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.12
+// @version      1.12.13
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.12', // подставляет build.sh из @version
+    version: '1.12.13', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -12308,7 +12308,9 @@ const QNav = {
         let tb = document.getElementById('vd-topbar');
         // высота закреплённой строки — не один замер при загрузке: строка меняется (счётчики, шрифты, ширина окна),
         // а липкое меню форума встаёт ровно под неё, без пустой полосы
-        const set = el => document.documentElement.style.setProperty('--vd-top-h', (el ? Math.round(el.getBoundingClientRect().height) : 0) + 'px');
+        // дробная высота (Firefox рисует рамку 0,67 px) округлялась вверх — оставалась щель в 1 px, сквозь которую видны темы.
+        // меню встаёт на 1 px выше и заходит под строку (она поверх, z-index больше) — щели нет при любом округлении
+        const set = el => document.documentElement.style.setProperty('--vd-top-h', (el ? Math.max(0, Math.floor(el.getBoundingClientRect().height) - 1) : 0) + 'px');
         const sizeTo = el => {
             if (this._ro) this._ro.disconnect();
             this._ro = null;
@@ -19327,6 +19329,7 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    ['1.12.13', ['Убрана щель в 1 px между закреплённой строкой «Модер.» и меню форума (Firefox)']],
     ['1.12.12', ['Жалобы: «Ждут ответа» и «На рассмотрении» затемняют все остальные темы, а не только ниже 12-й; тема, которую закрыли без перезагрузки, гаснет сразу']],
     ['1.12.11', ['Зазор под закреплённой быстрой навигацией на компьютере убран: меню форума встаёт ровно под неё, даже если строка поменяла высоту', 'iPhone: текст в настройках больше не увеличивается сам при нажатии «Проверить»']],
     ['1.12.10', ['Убран зазор между закреплённой быстрой навигацией и форумом']],
