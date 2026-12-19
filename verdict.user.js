@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.6
+// @version      1.12.7
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.6', // подставляет build.sh из @version
+    version: '1.12.7', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -646,7 +646,9 @@ function icon(name, size = 16) {
 })();
 const hsl = {
     from(hex) {
-        const n = parseInt(hex.slice(1), 16),
+        let x = String(hex).replace('#', '');
+        if (x.length === 3 || x.length === 4) x = [...x.slice(0, 3)].map(c => c + c).join('');
+        const n = parseInt(x.slice(0, 6), 16),
             r = (n >> 16) / 255,
             g = ((n >> 8) & 255) / 255,
             b = (n & 255) / 255;
@@ -6139,6 +6141,9 @@ class LiveWall {
         this.fit();
         this.frame = this.frame.bind(this);
         this.raf = requestAnimationFrame(this.frame);
+        // «стоит» (скорость 0) — кадры не крутим, при смене скорости запускаем снова
+        this.wake = () => this.cv && !this.raf && (this.raf = requestAnimationFrame(this.frame));
+        Bus.on('settings', this.wake);
     }
     fit() {
         if (this.worker) {
@@ -6152,11 +6157,15 @@ class LiveWall {
         Relief.draw(this.ctx, this.cv.width, this.cv.height, this.scene, this.t);
     }
     frame(now) {
+        this.raf = 0;
         if (!this.cv) return;
-        this.raf = requestAnimationFrame(this.frame);
-        if (document.hidden) return;
         const speed = Settings.get().theme.liveSpeed;
-        if (!speed || now - this.last < 1000 / (Perf.light() ? 30 : 60) - 2) return;
+        if (!speed) {
+            this.last = 0;
+            return;
+        }
+        this.raf = requestAnimationFrame(this.frame);
+        if (document.hidden || now - this.last < 1000 / (Perf.light() ? 30 : 60) - 2) return;
         const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
         this.last = now;
         this.t += dt * speed;
@@ -6165,6 +6174,7 @@ class LiveWall {
     stop() {
         cancelAnimationFrame(this.raf);
         if (this.onSettings) Bus.off('settings', this.onSettings);
+        if (this.wake) Bus.off('settings', this.wake);
         if (this.worker) this.worker.terminate();
         this.worker = null;
         removeEventListener('resize', this.resize);
@@ -7897,6 +7907,9 @@ class LiveRoad {
         for (let i = 0; i < 900; i++) this.step(1 / 15);
         this.frame = this.frame.bind(this);
         this.raf = requestAnimationFrame(this.frame);
+        // «стоит» (скорость 0) — кадры не крутим, при смене скорости запускаем снова
+        this.wake = () => this.cv && !this.raf && (this.raf = requestAnimationFrame(this.frame));
+        Bus.on('settings', this.wake);
     }
     sprite(col) {
         const s = document.createElement('canvas');
@@ -8185,18 +8198,23 @@ class LiveRoad {
         c.globalCompositeOperation = 'source-over';
     }
     frame(now) {
+        this.raf = 0;
         if (!this.cv) return;
+        const sp = Settings.get().theme.liveSpeed;
+        if (sp === 0) {
+            this.last = 0;
+            return;
+        }
         this.raf = requestAnimationFrame(this.frame);
         if (document.hidden || now - this.last < 1000 / 30 - 2) return;
         const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
         this.last = now;
-        const sp = Settings.get().theme.liveSpeed;
-        if (sp === 0) return;
         this.step(dt * (sp || 1));
         this.draw();
     }
     stop() {
         cancelAnimationFrame(this.raf);
+        Bus.off('settings', this.wake);
         removeEventListener('resize', this.resize);
         this.cv = null;
     }
@@ -9359,7 +9377,7 @@ input, textarea, select { font: inherit; color: var(--tx); }
 .tl-row { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: center; padding: 6px 0; }
 .tl-v { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; font-size: 12.5px; color: var(--c); min-width: 0; }
 .tl-more { margin-top: 10px; }
-.tl-more summary { cursor: pointer; color: var(--mut, #9aa0ab); font-size: 12.5px; padding: 6px 0; }
+.tl-more summary { cursor: pointer; color: var(--tx-2); font-size: 12.5px; padding: 6px 0; }
 @media (max-width: 760px) { .tl-row { grid-template-columns: 1fr; gap: 4px; } }
 .qn-list { padding: 4px 14px; }
 .qn-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) 2fr 150px auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -9418,6 +9436,10 @@ input, textarea, select { font: inherit; color: var(--tx); }
 /* модальные окна */
 .scrim { position: fixed; inset: 0; z-index: 2147482990; background: rgba(4,5,8,.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); display: grid; place-items: start center; padding: 7vh 16px 16px; animation: fade .15s; }
 @keyframes fade { from { opacity: 0; } }
+.scrim.out { animation: vdFadeOut .16s ease-in forwards; pointer-events: none; }
+.scrim.out .modal, .picker.out { animation: vdPopOut .16s ease-in forwards; pointer-events: none; }
+@keyframes vdFadeOut { to { opacity: 0; } }
+@keyframes vdPopOut { to { opacity: 0; transform: translateY(6px) scale(.985); } }
 .modal { width: min(980px, 100%); height: min(680px, 86vh); display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg-2) calc(var(--ui-alpha, .96) * 100%), transparent); backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); border-radius: 18px; box-shadow: var(--sh); overflow: hidden; animation: pop .2s var(--ease); }
 .modal.sm { width: min(820px, 100%); height: auto; max-height: 88vh; }
 .modal.pal { width: min(760px, 100%); height: auto; }
@@ -9572,11 +9594,10 @@ input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var
 .item .hide { opacity: 0; width: 26px; height: 26px; flex: none; border-radius: 8px; display: grid; place-items: center; color: var(--tx-3); }
 .item:hover .hide { opacity: 1; }
 .item .hide:hover { background: rgba(255,255,255,.08); color: var(--tx); }
-.toast-act { margin-left: 6px; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,.08); font-weight: 700; font-size: 12px; }
+.toast-act { padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,.08); font-weight: 700; font-size: 12px; }
 .toast-act:hover { background: var(--acc); color: #fff; }
-.toast-later { padding: 5px 8px; border-radius: 8px; background: transparent; color: var(--mut, #9aa0ab); font-size: 12px; }
+.toast-later { padding: 5px 8px; border-radius: 8px; background: transparent; color: var(--tx-2); font-size: 12px; }
 .toast-later:hover { color: inherit; background: rgba(255,255,255,.06); }
-.toast-act:hover { background: var(--acc); color: #fff; }
 .fxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .fxbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255,255,255,.025); font-weight: 650; text-align: left; }
 .fxbtn:hover { border-color: var(--line-2); }
@@ -9589,15 +9610,22 @@ input[type=color] { width: 30px; height: 30px; padding: 0; border: 1px solid var
   backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4);
   border: 1px solid color-mix(in srgb, var(--c) 20%, rgba(255,255,255,.07));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 26px 50px -22px rgba(0,0,0,.9);
-  animation: vdToastIn .55s cubic-bezier(.16,1,.3,1) both;
-  transition: opacity .4s ease, transform .4s cubic-bezier(.4,0,.2,1), filter .4s ease, max-height .4s ease, padding .4s ease, margin .4s ease; }
+  animation: vdToastIn .55s cubic-bezier(.16,1,.3,1) backwards;
+  transition: opacity .4s ease, transform .4s cubic-bezier(.4,0,.2,1), filter .4s ease, margin .4s cubic-bezier(.4,0,.2,1); }
 .toast .ti { display: grid; place-items: center; flex: none; color: var(--c); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 60%, transparent)); }
 .toast .ti svg { stroke-width: 2.2; }
 .toast::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 0%, transparent)); transform-origin: left; opacity: .85; animation: vdToastLife var(--dur, 2.6s) linear both; }
 .toast.stay::after { display: none; }
-.toast.out { opacity: 0; transform: translateY(10px) scale(.96); filter: blur(4px); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -8px; }
-@keyframes vdToastIn { from { opacity: 0; transform: translateY(18px) scale(.94); filter: blur(6px); max-height: 0; padding-top: 0; padding-bottom: 0; margin-top: -8px; } to { opacity: 1; transform: none; filter: none; max-height: 220px; } }
+.toast.out { opacity: 0; transform: translateY(10px) scale(.96); filter: blur(4px); margin-top: var(--gone, -8px); pointer-events: none; }
+@keyframes vdToastIn { from { opacity: 0; transform: translateY(18px) scale(.94); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes vdToastLife { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.toast > * { position: relative; }
+.toast.ok::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--c) 42%, transparent) 50%, transparent 80%); transform: translateX(-100%); animation: vdToastSweep 1s .2s cubic-bezier(.4,0,.2,1) forwards; }
+.toast.ok .ti { animation: vdToastGlow 1.1s .2s ease-out both; }
+.toast.ok .ti svg path { stroke-dasharray: 26; stroke-dashoffset: 26; animation: vdToastDraw .5s .22s cubic-bezier(.65,0,.35,1) forwards; }
+@keyframes vdToastSweep { to { transform: translateX(100%); } }
+@keyframes vdToastDraw { to { stroke-dashoffset: 0; } }
+@keyframes vdToastGlow { 0% { transform: scale(.6); } 45% { transform: scale(1.25); filter: drop-shadow(0 0 12px var(--c)); } 100% { transform: none; } }
 .launch { position: fixed; z-index: 2147482980; left: 18px; bottom: 18px; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: color-mix(in srgb, var(--acc) 75%, #fff); background: color-mix(in srgb, var(--acc) 8%, rgba(12,13,17,.88)); box-shadow: 0 0 0 1px rgba(255,255,255,.06); opacity: .6; transition: opacity .2s, transform .2s var(--ease); }
 .launch:hover { opacity: 1; transform: translateY(-1px); }
 
@@ -9650,7 +9678,7 @@ select option, select optgroup { background: #16181f; color: #eceef2; }
 .btn.pri { color: var(--acc-ink, #fff); }
 .btn.pri:active { filter: brightness(.95); }
 /* фокус с клавиатуры виден везде */
-:where(.chip, .hint, .pack-btn, .icon-btn, .tab, .item, .pill, .btn, .seg button, .sw, .role-card, .fxbtn, .swatch, .wall, .launch):focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 2px; }
+:where(.chip, .hint, .pack-btn, .icon-btn, .tab, .item, .pill, .btn, .seg button, .sw, .role-card, .fxbtn, .swatch, .wall, .launch, .toast-act, .toast-later, .tl-more summary):focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 70%, transparent); outline-offset: 2px; }
 /* смена вкладки настроек: содержимое мягко проявляется (класс ставит draw() только при смене вкладки) */
 @keyframes vdTabIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .pane.swap > * { animation: vdTabIn .22s var(--ease) backwards; }
@@ -10426,6 +10454,27 @@ Bus.on('settings', () => {
         .forEach(h => h.shadowRoot && applyAccent(h.shadowRoot.querySelector('.v-root')));
 });
 
+// плашка не сплющивается: уходит целиком, а место под ней плавно схлопывается
+function toastShow(t) {
+    Layer.root().querySelector('.toasts').appendChild(t);
+    t.style.marginTop = -(t.offsetHeight + 8) + 'px';
+    t.offsetHeight;
+    t.style.marginTop = '';
+}
+// окно/выпадалка уходит плавно, а не пропадает
+function vdLeave(node, ms = 160) {
+    if (!node || !node.isConnected || node.classList.contains('out')) return;
+    node.removeAttribute('id');
+    node.classList.add('out');
+    setTimeout(() => node.remove(), ms);
+}
+function toastOut(t) {
+    if (t.classList.contains('out')) return;
+    t.style.setProperty('--gone', -(t.offsetHeight + 8) + 'px');
+    t.classList.add('out');
+    setTimeout(() => t.remove(), 420);
+}
+
 function toast(text, kind = 'ok', action) {
     const map = {
         ok: ['check', '#2fbf71'],
@@ -10436,26 +10485,23 @@ function toast(text, kind = 'ok', action) {
     const [ic, c] = map[kind] || map.ok;
     const dur = kind === 'err' || action ? 5000 : 2600;
     const t = U.h(
-        `<div class="toast${action && action.sticky ? ' stay' : ''}" style="--c:${c};--dur:${dur}ms"><span class="ti">${icon(ic, 18)}</span><span>${U.esc(text)}</span>${action ? `<button class="toast-act">${U.esc(action.label)}</button>` : ''}${action && action.later ? `<button class="toast-later">Позже</button>` : ''}</div>`
+        `<div class="toast${kind === 'ok' || !map[kind] ? ' ok' : ''}${action && action.sticky ? ' stay' : ''}" style="--c:${c};--dur:${dur}ms"><span class="ti">${icon(ic, 18)}</span><span>${U.esc(text)}</span>${action ? `<button class="toast-act">${U.esc(action.label)}</button>` : ''}${action && action.later ? `<button class="toast-later">Позже</button>` : ''}</div>`
     );
     if (action)
         t.querySelector('.toast-act').onclick = () => {
             action.run();
-            t.classList.add('out');
-            setTimeout(() => t.remove(), 420);
+            toastOut(t);
         };
     if (action && action.later)
         t.querySelector('.toast-later').onclick = () => {
             action.later();
-            t.classList.add('out');
-            setTimeout(() => t.remove(), 420);
+            toastOut(t);
         };
-    Layer.root().querySelector('.toasts').appendChild(t);
+    toastShow(t);
     // важное уведомление висит, пока не ответишь
     if (action && action.sticky) return t;
     setTimeout(() => {
-        t.classList.add('out');
-        setTimeout(() => t.remove(), 420);
+        toastOut(t);
     }, dur);
     return t;
 }
@@ -10684,7 +10730,7 @@ const Picker = {
     },
     close() {
         if (this.cur) {
-            this.cur.node.remove();
+            vdLeave(this.cur.node, 140);
             this.cur.anchor && this.cur.anchor.classList.remove('open');
         }
         this.cur = null;
@@ -10790,12 +10836,12 @@ document.addEventListener('keydown', e => {
         return;
     }
     if (!Layer._root) return;
-    const scrims = Layer.el().querySelectorAll('.scrim');
+    const scrims = Layer.el().querySelectorAll('.scrim:not(.out)');
     const top = scrims[scrims.length - 1];
     if (top) {
         // окно «Кто ты на сервере?» закрыли Esc — не спрашивать заново на каждой теме
         if (!Settings.get().role && top.querySelector('[data-a="done"]')) safe(() => Access.setRole('ga'));
-        top.remove();
+        vdLeave(top);
         // у окна свой обработчик закрытия («Что нового» запоминает версию)
         if (top.vdOnClose) safe(top.vdOnClose);
         if (SettingsUI.scrim === top) SettingsUI.scrim = null;
@@ -11460,7 +11506,7 @@ const Palette = {
             (a, b) => local.has(b.item.id) - local.has(a.item.id) || Usage.count(b.item.id) - Usage.count(a.item.id)
         );
         const scrim = U.h(`<div class="scrim"><div class="modal pal"></div></div>`);
-        const close = () => scrim.remove();
+        const close = () => vdLeave(scrim);
         const p = buildPicker({
             local: e => local.has(e.item.id),
             entries: all,
@@ -11694,7 +11740,7 @@ const RolePicker = {
         draw();
         scrim.querySelector('[data-a="done"]').onclick = () => {
             if (!Settings.get().role) Access.setRole('ga');
-            scrim.remove();
+            vdLeave(scrim);
             toast(`Должность: ${Access.title()}`);
         };
     }
@@ -11738,7 +11784,7 @@ const BioPanel = {
               </div>
             </div></div></div>`)
         );
-        const close = () => scrim.remove();
+        const close = () => vdLeave(scrim);
         scrim.querySelector('[data-a="x"]').onclick = close;
         scrim.querySelector('[data-a="rules"]').onclick = () => RulesView.open(bar.checkKind || 'bio');
         scrim.addEventListener('mousedown', e => e.target === scrim && close());
@@ -12465,9 +12511,12 @@ const QNav = {
             if (onFirst && paths.includes(herePath) && document.querySelector('.structItem--thread'))
                 c[herePath] = this.countIn(document);
             let changed = !!(onFirst && paths.includes(herePath));
-            for (const p of paths.slice(0, 12)) {
-                // запас 30 с: иначе на следующем тике запись ещё «свежая» и обновление уходит на 10 минут
-                if (c[p] && Date.now() - c[p].at < this.COUNT_TTL - 30e3) continue;
+            // запас 30 с: иначе на следующем тике запись ещё «свежая» и обновление уходит на 10 минут
+            const stale = paths
+                .filter(p => !(c[p] && Date.now() - c[p].at < this.COUNT_TTL - 30e3))
+                .sort((a, b) => ((c[a] && c[a].at) || 0) - ((c[b] && c[b].at) || 0))
+                .slice(0, 12);
+            for (const p of stale) {
                 try {
                     const r = await fetch(location.origin + p, { credentials: 'same-origin' });
                     if (!r.ok) continue;
@@ -16887,7 +16936,7 @@ const Updater = {
     },
     // Tampermonkey сам открывает страницу установки для ссылки на .user.js
     install() {
-        if (this._toast) this._toast.remove();
+        if (this._toast) toastOut(this._toast);
         this._toast = null;
         window.open(`${BRAND.update}/verdict.user.js?t=${Date.now()}`, '_blank', 'noopener');
         toast('В открывшейся вкладке нажми «Обновить» — форум перезагрузится сам', 'info');
@@ -17075,7 +17124,7 @@ const Backup = {
                 const j = await this.read(await f.text());
                 const n = Object.keys(j.data).length;
                 const when = new Date(j.at).toLocaleString('ru-RU');
-                if (!confirm(`Загрузить настройки VERDICT ${j.ver} от ${when}?\nТекущие настройки этого браузера заменятся (${n} записей), страница перезагрузится.`)) return;
+                if (!confirm(`Загрузить настройки VERDICT ${j.ver} от ${when}?\nНастройки из файла (${n} записей) заменят текущие в этом браузере, страница перезагрузится.`)) return;
                 Object.entries(j.data).forEach(([k, v]) => /^vd\./.test(k) && v != null && this.put(k, v));
                 toast('Настройки перенесены — перезагружаю страницу');
                 setTimeout(() => location.reload(), 700);
@@ -17346,7 +17395,12 @@ const Nicks = {
             true
         );
         // новые посты (быстрый ответ, «показать ещё») подсвечиваем тоже
-        new MutationObserver(U.debounce(() => this.scan(), 400)).observe(document.body, {
+        const kick = U.debounce(() => this.scan(), 400);
+        new MutationObserver(ms => {
+            if (!Settings.get().nickCopy) return;
+            // свои подсветки (span.vd-nick) повторный обход не запускают
+            if (ms.some(m => [...m.addedNodes].some(n => !(n.nodeType === 1 && n.classList.contains('vd-nick'))))) kick();
+        }).observe(document.body, {
             childList: true,
             subtree: true
         });
@@ -19169,6 +19223,17 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    [
+        '1.12.7',
+        [
+            'Уведомления: успешное действие отмечается зелёным — галочка прорисовывается, плашку пробегает отблеск',
+            'Уведомления больше не сплющиваются при появлении и уходе: плашка плавно гаснет целиком, соседние сдвигаются мягко',
+            'Окна и список ответов закрываются плавно, а не пропадают',
+            'Быстрая навигация: счётчик ждущих тем обновляется и у разделов дальше 12-го',
+            'Живой фон на скорости «стоит» больше не нагружает компьютер впустую',
+            'Цвет акцента в коротком виде (#abc) правильно даёт подобранные оттенки'
+        ]
+    ],
     [
         '1.12.6',
         [
