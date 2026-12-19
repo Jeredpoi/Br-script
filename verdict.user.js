@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VERDICT — быстрые ответы для администрации Black Russia
 // @namespace    verdict.br.forum
-// @version      1.12.11
+// @version      1.12.12
 // @description  Готовые ответы над полем ввода, смена статуса темы, свои шаблоны и фоны для форума Black Russia.
 // @author       Максим Паль!?
 // @match        https://forum.blackrussia.online/*
@@ -73,7 +73,7 @@ const BRAND = Object.freeze({
     author: 'Максим Паль!?', // должен совпадать с @author в шапке скрипта
     tagline: 'Быстрые ответы · Black Russia',
     namespace: 'verdict.br.forum',
-    version: '1.12.11', // подставляет build.sh из @version
+    version: '1.12.12', // подставляет build.sh из @version
     // откуда ставятся обновления (build.sh, UPDATE_BASE)
     update: 'https://201-10-74-8.sslip.io/dl',
     build: 'VRD-7Q4K-2026',
@@ -10098,7 +10098,7 @@ const MOTION_CSS = `
 @keyframes vdmPop { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
   /* разделы и темы — лесенкой, первые 12 */
-  .block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem { animation: vdmRise .34s cubic-bezier(.2,.8,.2,1) both; }
+  .block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem { animation: vdmRise .34s cubic-bezier(.2,.8,.2,1) backwards; }
   :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(2) { animation-delay: .02s; }
   :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(3) { animation-delay: .04s; }
   :is(.block-body > .node, .structItemContainer-group > .structItem, .js-threadList > .structItem):nth-child(4) { animation-delay: .06s; }
@@ -13186,6 +13186,8 @@ const WaitBar = {
             bar.onclick = e => {
                 const b = e.target.closest('.vd-wb');
                 if (!b) return;
+                // статусы тем могли поменяться с прошлого пересчёта (ответили, закрыли) — сначала пересчитываем
+                this.draw();
                 const k = document.body.dataset.vdWf === b.dataset.k ? '' : b.dataset.k;
                 if (k) document.body.dataset.vdWf = k;
                 else document.body.removeAttribute('data-vd-wf');
@@ -13193,6 +13195,16 @@ const WaitBar = {
             };
             const block = list.closest('.block') || list;
             block.parentNode.insertBefore(bar, block);
+        }
+        // список тем меняется без перезагрузки (форум дописывает и перерисовывает темы) — пометки пересчитываются сразу
+        if (this._obs !== list) {
+            if (this._mo) this._mo.disconnect();
+            this._obs = list;
+            this._mo = new MutationObserver(() => {
+                clearTimeout(this._moT);
+                this._moT = setTimeout(() => this.draw(), 200);
+            });
+            this._mo.observe(list, { childList: true, subtree: true, characterData: true });
         }
         // выбранного вида больше нет — снимаем подсветку
         if (on && !chips.some(c => c[0] === on)) {
@@ -19315,6 +19327,7 @@ function bootLogs() {
 
 // «Что нового»: после обновления скрипта при первом открытии форума — окно со списком изменений
 const CHANGES = [
+    ['1.12.12', ['Жалобы: «Ждут ответа» и «На рассмотрении» затемняют все остальные темы, а не только ниже 12-й; тема, которую закрыли без перезагрузки, гаснет сразу']],
     ['1.12.11', ['Зазор под закреплённой быстрой навигацией на компьютере убран: меню форума встаёт ровно под неё, даже если строка поменяла высоту', 'iPhone: текст в настройках больше не увеличивается сам при нажатии «Проверить»']],
     ['1.12.10', ['Убран зазор между закреплённой быстрой навигацией и форумом']],
     [
